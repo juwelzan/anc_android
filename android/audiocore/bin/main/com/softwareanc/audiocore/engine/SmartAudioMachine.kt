@@ -2,16 +2,16 @@ package com.softwareanc.audiocore.engine
 
 /** Everything the app can be doing. Exactly one phase holds at any time, for the whole app. */
 public enum class Phase {
-    /** Smart mode is off and nothing runs. The user can still start by hand. */
+    /** Nothing runs in the background. The user can still start by hand from the app. */
     DISABLED,
 
     /** The microphone permission is missing. */
     PERMISSION_REQUIRED,
 
-    /** Smart mode is on and headphones are connected, but processing is not running. */
+    /** Ready: headphones are connected, but processing is not running. */
     STANDBY,
 
-    /** Smart mode is on and waiting for headphones. The microphone is closed. */
+    /** Waiting for headphones. The microphone is closed. */
     MONITORING,
 
     /** Wired or USB headphones just appeared; waiting for Android to finish listing their ports. */
@@ -61,16 +61,27 @@ public enum class Interruption { AUDIO_FOCUS, MICROPHONE_IN_USE }
 
 public enum class DisconnectAction { STOP, PAUSE }
 
+public enum class AutomationMode {
+    /** Runs only while the user keeps a session going. */
+    OFF,
+
+    /** Stays ready in the background, but only the user starts processing. */
+    MANUAL,
+
+    /** Stays ready and starts processing when chosen headphones connect. */
+    SMART,
+}
+
 /** The user's automation settings. */
 public data class AutomationPolicy(
-    val smartMode: Boolean = false,
+    val mode: AutomationMode = AutomationMode.OFF,
     val autoStart: Set<DeviceKind> = setOf(DeviceKind.WIRED, DeviceKind.USB),
     val onDisconnect: DisconnectAction = DisconnectAction.STOP,
     /** Per-device exceptions to [autoStart], by [Headphones.key]. */
     val deviceOverrides: Map<String, Boolean> = emptyMap(),
 ) {
     public fun startsAutomatically(headphones: Headphones): Boolean =
-        smartMode && (deviceOverrides[headphones.key] ?: (headphones.kind in autoStart))
+        mode == AutomationMode.SMART && (deviceOverrides[headphones.key] ?: (headphones.kind in autoStart))
 }
 
 public sealed interface Event {
@@ -78,6 +89,12 @@ public sealed interface Event {
     public data object AppOpened : Event
     public data class PermissionChanged(val granted: Boolean) : Event
     public data class PolicyChanged(val policy: AutomationPolicy) : Event
+
+    /** The list at start-up. Headphones that were already there never start a session. */
+    public data class HeadphonesFound(val connected: List<Headphones>) : Event
+
+    /** Android restarted the app after ending it in the middle of a session with [key]. */
+    public data class Recovered(val key: String) : Event
     public data class HeadphonesChanged(val connected: List<Headphones>) : Event
     public data object UserStart : Event
     public data object UserPause : Event
@@ -176,6 +193,11 @@ public object SmartAudioMachine {
             val next = state.copy(policy = event.policy)
             Transition(if (next.phase in IDLE) idle(next) else next)
         }
+        is Event.HeadphonesFound -> Transition(idle(state.copy(connected = event.connected)))
+        is Event.Recovered -> {
+            val device = state.connected.firstOrNull { it.key == event.key }
+            if (device == null || state.phase !in IDLE) Transition(state) else detected(state, device, resuming = true)
+        }
         is Event.HeadphonesChanged -> headphonesChanged(state, event.connected)
         Event.UserStart -> userStart(state.copy(armed = true))
         Event.UserPause -> if (state.inSession && state.phase != Phase.PAUSED) {
@@ -263,8 +285,11 @@ public object SmartAudioMachine {
         return start.copy(effects = listOf(Effect.Close) + news + start.effects)
     }
 
-    private fun detected(state: SmartState, device: Headphones): Transition {
-        val resuming = state.phase == Phase.DEVICE_DISCONNECTED && state.device?.key == device.key
+    private fun detected(
+        state: SmartState,
+        device: Headphones,
+        resuming: Boolean = state.phase == Phase.DEVICE_DISCONNECTED && state.device?.key == device.key,
+    ): Transition {
         val phase = if (device.kind == DeviceKind.BLUETOOTH) Phase.BLUETOOTH_DETECTED else Phase.HEADPHONE_DETECTED
         return Transition(
             state.copy(phase = phase, device = device, failure = null, interruption = null, attempts = 0, resumeKey = device.key.takeIf { resuming }),
@@ -340,7 +365,7 @@ public object SmartAudioMachine {
     /** The resting phase that fits the settings and what is connected. */
     private fun idle(state: SmartState): SmartState = state.copy(
         phase = when {
-            !state.policy.smartMode -> Phase.DISABLED
+            state.policy.mode == AutomationMode.OFF -> Phase.DISABLED
             !state.permissionGranted -> Phase.PERMISSION_REQUIRED
             state.connected.isEmpty() -> Phase.MONITORING
             else -> Phase.STANDBY

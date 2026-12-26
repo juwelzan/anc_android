@@ -1,6 +1,7 @@
 package com.softwareanc.audiocore
 
 import com.softwareanc.audiocore.engine.AudioPort
+import com.softwareanc.audiocore.engine.AutomationMode
 import com.softwareanc.audiocore.engine.AutomationPolicy
 import com.softwareanc.audiocore.engine.DeviceKind
 import com.softwareanc.audiocore.engine.DisconnectAction
@@ -89,7 +90,7 @@ class RoutePlannerTest {
 }
 
 class SmartAudioMachineTest {
-    private val auto = AutomationPolicy(smartMode = true, autoStart = DeviceKind.entries.toSet())
+    private val auto = AutomationPolicy(AutomationMode.SMART, autoStart = DeviceKind.entries.toSet())
 
     private class Run(var state: SmartState) {
         val effects = mutableListOf<Effect>()
@@ -155,7 +156,7 @@ class SmartAudioMachineTest {
 
     @Test
     fun `a paused session resumes on its own headphones even without auto start`() {
-        val manual = AutomationPolicy(smartMode = true, autoStart = emptySet(), onDisconnect = DisconnectAction.PAUSE)
+        val manual = AutomationPolicy(AutomationMode.SMART, autoStart = emptySet(), onDisconnect = DisconnectAction.PAUSE)
         val run = start(manual).connect(buds).send(Event.UserStart).run()
         run.send(Event.HeadphonesChanged(emptyList())).connect(buds)
         assertEquals(Phase.PREPARING, run.state.phase)
@@ -197,10 +198,10 @@ class SmartAudioMachineTest {
 
     @Test
     fun `rule 8 and 9, nothing starts by itself without auto start or smart mode`() {
-        for (policy in listOf(auto.copy(autoStart = emptySet()), auto.copy(smartMode = false), auto.copy(deviceOverrides = mapOf(wired.key to false)))) {
+        for (policy in listOf(auto.copy(autoStart = emptySet()), auto.copy(mode = AutomationMode.OFF), auto.copy(mode = AutomationMode.MANUAL), auto.copy(deviceOverrides = mapOf(wired.key to false)))) {
             val run = start(policy).connect(wired)
             assertTrue(run.opened.isEmpty(), "$policy")
-            assertEquals(if (policy.smartMode) Phase.STANDBY else Phase.DISABLED, run.state.phase)
+            assertEquals(if (policy.mode == AutomationMode.OFF) Phase.DISABLED else Phase.STANDBY, run.state.phase)
             assertEquals(Phase.PREPARING, run.send(Event.UserStart).state.phase)
         }
     }
@@ -273,17 +274,34 @@ class SmartAudioMachineTest {
         assertEquals(Phase.PREPARING, run.state.phase)
     }
 
+    @Test
+    fun `headphones that were already connected at start-up do not open the microphone`() {
+        val run = Run(SmartState()).send(Event.PolicyChanged(auto), Event.PermissionChanged(true), Event.AppOpened)
+        run.send(Event.HeadphonesFound(listOf(wired)), Event.HeadphonesChanged(listOf(wired)), Event.TimerFired(Timer.SETTLE))
+        assertEquals(Phase.STANDBY, run.state.phase)
+        assertTrue(run.opened.isEmpty())
+    }
+
+    @Test
+    fun `an interrupted session comes back after Android restarted the app`() {
+        fun restarted(armed: Boolean, found: List<Headphones>) = start(auto.copy(mode = AutomationMode.MANUAL), armed = armed)
+            .send(Event.HeadphonesFound(found), Event.Recovered(buds.key), Event.TimerFired(Timer.SETTLE))
+        assertEquals(Phase.PREPARING, restarted(armed = true, listOf(buds)).state.phase)
+        assertEquals(Phase.OS_RESTRICTED, restarted(armed = false, listOf(buds)).state.phase)
+        assertEquals(Phase.STANDBY, restarted(armed = true, listOf(wired)).state.phase)
+    }
+
     /** Whatever happens in whatever order, there is never a second session. */
     @Test
     fun `random event sequences never open the microphone twice or without consent`() {
-        val policies = listOf(auto, auto.copy(onDisconnect = DisconnectAction.PAUSE), auto.copy(autoStart = emptySet()), auto.copy(smartMode = false))
+        val policies = listOf(auto, auto.copy(onDisconnect = DisconnectAction.PAUSE), auto.copy(autoStart = emptySet()), auto.copy(mode = AutomationMode.OFF), auto.copy(mode = AutomationMode.MANUAL))
         val lists = listOf(emptyList(), listOf(wired), listOf(buds), listOf(wired, buds), Headphones.from(listOf(budsMedia)))
         repeat(3000) { seed ->
             val random = Random(seed)
             var state = SmartState()
             var open = false
             repeat(80) {
-                val event = when (random.nextInt(14)) {
+                val event = when (random.nextInt(15)) {
                     0 -> Event.AppOpened
                     1 -> Event.PermissionChanged(random.nextInt(5) > 0)
                     2 -> Event.PolicyChanged(policies.random(random))
@@ -295,7 +313,8 @@ class SmartAudioMachineTest {
                     9 -> Event.EngineFailed(Failure.entries.random(random))
                     10 -> Event.FocusLost(random.nextBoolean())
                     11 -> Event.FocusRegained
-                    12 -> Event.MicrophoneSilenced(random.nextBoolean())
+                    12 -> if (state.phase == Phase.STANDBY) Event.Recovered(listOf(wired, buds).random(random).key) else Event.UserStart
+                    13 -> Event.MicrophoneSilenced(random.nextBoolean())
                     else -> Event.TimerFired(Timer.entries.random(random))
                 }
                 val before = state
