@@ -29,6 +29,6 @@ public data class DenoiserTuning(
     val noisePriorDb: Float = 10f,
     val minimumSmoothing: Float = 0.01f,
     val minimumWindow: Float = 1.5f,
-    val minOverMinimum: Float = 4f,
+    val minOverMinimum: Float = 2f,
     val maxOverMinimum: Float = 16f,
 )
