@@ -16,6 +16,8 @@ public fun amplitudeToDb(amplitude: Float): Float = 20f * log10(max(amplitude, M
 
 public fun powerToDb(power: Float): Float = 10f * log10(max(power, MIN_POWER))
 
+public fun dbToPower(db: Float): Float = 10f.pow(db / 10f)
+
 public fun dbToAmplitude(db: Float): Float = 10f.pow(db / 20f)
 
 /**
