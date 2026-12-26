@@ -34,10 +34,7 @@ class _SoundFieldState extends ConsumerState<SoundField> {
     return Semantics(
       label: widget.active ? 'Live sound: kept voice and removed noise' : 'No sound, the microphone is off',
       child: RepaintBoundary(
-        child: CustomPaint(
-          size: Size.infinite,
-          painter: _FieldPainter(_history, context.sound),
-        ),
+        child: CustomPaint(size: Size.infinite, painter: _FieldPainter(_history, context.sound)),
       ),
     );
   }

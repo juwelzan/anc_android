@@ -30,7 +30,10 @@ class HeadphonesPage extends ConsumerWidget {
           note: devices.isEmpty ? null : 'Settings of a device win over the settings of its kind.',
           children: [
             if (devices.isEmpty)
-              const ActionRow(title: 'No headphones yet', detail: 'Connect headphones with a cable, USB or Bluetooth. They appear here.'),
+              const ActionRow(
+                title: 'No headphones yet',
+                detail: 'Connect headphones with a cable, USB or Bluetooth. They appear here.',
+              ),
             for (final device in devices)
               ActionRow(
                 title: device.name,
@@ -58,10 +61,17 @@ class HeadphonesPage extends ConsumerWidget {
               ),
               SwitchRow(
                 title: 'Own sound settings',
-                detail: kind.sound == null ? 'Uses the main settings.' : 'Remembers changes separately. Now: ${kind.sound!.mode.label}.',
+                detail: kind.sound == null
+                    ? 'Uses the main settings.'
+                    : 'Remembers changes separately. Now: ${kind.sound!.mode.label}.',
                 value: kind.sound != null,
                 onChanged: (value) => engine.setKind(
-                  KindSettings(kind: kind.kind, autoStart: kind.autoStart, microphone: kind.microphone, sound: value ? status.sound : null),
+                  KindSettings(
+                    kind: kind.kind,
+                    autoStart: kind.autoStart,
+                    microphone: kind.microphone,
+                    sound: value ? status.sound : null,
+                  ),
                 ),
               ),
             ],
@@ -91,17 +101,18 @@ class DevicePage extends ConsumerWidget {
     final engine = ref.read(engineProvider);
     final stored = status.devices.where((device) => device.key == initial.key).firstOrNull;
     final device = stored ?? initial;
-    void save({required bool? autoStart, required MicrophoneSetting? microphone, required SoundSettings? sound}) => engine.setDevice(
-      DeviceSettings(
-        key: device.key,
-        kind: device.kind,
-        name: device.name,
-        lastUsed: device.lastUsed,
-        autoStart: autoStart,
-        microphone: microphone,
-        sound: sound,
-      ),
-    );
+    void save({required bool? autoStart, required MicrophoneSetting? microphone, required SoundSettings? sound}) =>
+        engine.setDevice(
+          DeviceSettings(
+            key: device.key,
+            kind: device.kind,
+            name: device.name,
+            lastUsed: device.lastUsed,
+            autoStart: autoStart,
+            microphone: microphone,
+            sound: sound,
+          ),
+        );
     final info = status.connected.where((other) => other.key == device.key).firstOrNull;
     return Scaffold(
       appBar: AppBar(title: Text(device.name)),

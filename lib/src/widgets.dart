@@ -25,15 +25,15 @@ class Section extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final (i, child) in children.indexed) ...[
-                if (i > 0) const Divider(indent: 20),
-                child,
-              ],
+              for (final (i, child) in children.indexed) ...[if (i > 0) const Divider(indent: 20), child],
             ],
           ),
         ),
         if (note case final note?)
-          Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 0), child: Text(note, style: context.text.bodyMedium)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+            child: Text(note, style: context.text.bodyMedium),
+          ),
       ],
     ),
   );
@@ -78,7 +78,14 @@ class ActionRow extends StatelessWidget {
 
 /// Exactly one of a few choices.
 class ChoiceRow<T> extends StatelessWidget {
-  const ChoiceRow({super.key, required this.title, this.detail, required this.choices, required this.value, required this.onChanged});
+  const ChoiceRow({
+    super.key,
+    required this.title,
+    this.detail,
+    required this.choices,
+    required this.value,
+    required this.onChanged,
+  });
 
   final String title;
   final String? detail;
@@ -115,7 +122,10 @@ class ChoiceBar<T> extends StatelessWidget {
       showSelectedIcon: false,
       segments: [
         for (final MapEntry(:key, :value) in choices.entries)
-          ButtonSegment(value: key, label: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          ButtonSegment(
+            value: key,
+            label: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
       ],
       selected: {value},
       onSelectionChanged: (selection) => onChanged(selection.single),
@@ -224,7 +234,11 @@ class PageBody extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Semantics(header: true, child: Text(title, style: context.text.headlineLarge)),
-              if (intro != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(intro!, style: context.text.bodyMedium)),
+              if (intro != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(intro!, style: context.text.bodyMedium),
+                ),
             ],
           ),
         ),

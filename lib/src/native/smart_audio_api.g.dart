@@ -9,38 +9,19 @@ import 'dart:typed_data' show Float64List, Int32List, Int64List;
 import 'package:flutter/services.dart';
 import 'package:meta/meta.dart' show immutable, protected, visibleForTesting;
 
-Object? _extractReplyValueOrThrow(
-    List<Object?>? replyList,
-    String channelName, {
-    required bool isNullValid,
-}) {
+Object? _extractReplyValueOrThrow(List<Object?>? replyList, String channelName, {required bool isNullValid}) {
   if (replyList == null) {
-    throw PlatformException(
-      code: 'channel-error',
-      message: 'Unable to establish connection on channel: "$channelName".',
-    );
+    throw PlatformException(code: 'channel-error', message: 'Unable to establish connection on channel: "$channelName".');
   } else if (replyList.length > 1) {
-    throw PlatformException(
-      code: replyList[0]! as String,
-      message: replyList[1] as String?,
-      details: replyList[2],
-    );
+    throw PlatformException(code: replyList[0]! as String, message: replyList[1] as String?, details: replyList[2]);
   } else if (!isNullValid && (replyList.isNotEmpty && replyList[0] == null)) {
-    throw PlatformException(
-      code: 'null-error',
-      message: 'Host platform returned null value for non-null return value.',
-    );
+    throw PlatformException(code: 'null-error', message: 'Host platform returned null value for non-null return value.');
   }
   return replyList.firstOrNull;
 }
 
-
 class _PigeonStreamSubscriptionHandler {
-  _PigeonStreamSubscriptionHandler({
-    required this.onData,
-    required this.onError,
-    required this.onDone,
-  });
+  _PigeonStreamSubscriptionHandler({required this.onData, required this.onError, required this.onDone});
 
   final void Function(Object? event) onData;
   final void Function(String code, String? message, Object? details) onError;
@@ -59,8 +40,7 @@ class _PigeonChannelStreamRouter {
       <(BinaryMessenger, String), _PigeonChannelStreamRouter>{};
 
   final BasicMessageChannel<Object?> channel;
-  final Map<int, _PigeonStreamSubscriptionHandler> _subscriptions =
-      <int, _PigeonStreamSubscriptionHandler>{};
+  final Map<int, _PigeonStreamSubscriptionHandler> _subscriptions = <int, _PigeonStreamSubscriptionHandler>{};
 
   static int register({
     required String eventsChannelName,
@@ -71,11 +51,7 @@ class _PigeonChannelStreamRouter {
     final (BinaryMessenger, String) key = (binaryMessenger, eventsChannelName);
     final _PigeonChannelStreamRouter router = _routers.putIfAbsent(key, () {
       final _PigeonChannelStreamRouter created = _PigeonChannelStreamRouter(
-        BasicMessageChannel<Object?>(
-          eventsChannelName,
-          codec,
-          binaryMessenger: binaryMessenger,
-        ),
+        BasicMessageChannel<Object?>(eventsChannelName, codec, binaryMessenger: binaryMessenger),
       );
       created._attach(key);
       return created;
@@ -95,10 +71,7 @@ class _PigeonChannelStreamRouter {
     return router?._removeSubscription(key, subscriptionId) != null;
   }
 
-  _PigeonStreamSubscriptionHandler? _removeSubscription(
-    (BinaryMessenger, String) key,
-    int subscriptionId,
-  ) {
+  _PigeonStreamSubscriptionHandler? _removeSubscription((BinaryMessenger, String) key, int subscriptionId) {
     final _PigeonStreamSubscriptionHandler? handler = _subscriptions.remove(subscriptionId);
     if (_subscriptions.isEmpty) {
       _routers.remove(key);
@@ -117,20 +90,10 @@ class _PigeonChannelStreamRouter {
           final _PigeonStreamSubscriptionHandler? handler = _subscriptions[subscriptionId];
           handler?.onData(frame[2]);
         case _errorFrameKind:
-          final _PigeonStreamSubscriptionHandler? handler = _removeSubscription(
-            key,
-            subscriptionId,
-          );
-          handler?.onError(
-            frame[2]! as String,
-            frame[3] as String?,
-            frame[4],
-          );
+          final _PigeonStreamSubscriptionHandler? handler = _removeSubscription(key, subscriptionId);
+          handler?.onError(frame[2]! as String, frame[3] as String?, frame[4]);
         case _doneFrameKind:
-          final _PigeonStreamSubscriptionHandler? handler = _removeSubscription(
-            key,
-            subscriptionId,
-          );
+          final _PigeonStreamSubscriptionHandler? handler = _removeSubscription(key, subscriptionId);
           handler?.onDone();
       }
       return null;
@@ -176,9 +139,7 @@ Stream<T> _pigeonChannelStream<T>({
             onError: (String code, String? message, Object? details) {
               terminatedFromHost = true;
               if (!controller.isClosed) {
-                controller.addError(
-                  PlatformException(code: code, message: message, details: details),
-                );
+                controller.addError(PlatformException(code: code, message: message, details: details));
                 unawaited(controller.close());
               }
             },
@@ -193,15 +154,11 @@ Stream<T> _pigeonChannelStream<T>({
         id = registeredId;
         subscriptionId = registeredId;
         final List<Object?>? replyList =
-            await controlChannel.send(<Object?>['listen', registeredId, ...arguments])
-                as List<Object?>?;
-        _extractReplyValueOrThrow(
-          replyList,
-          controlChannelName,
-          isNullValid: true,
-        );
+            await controlChannel.send(<Object?>['listen', registeredId, ...arguments]) as List<Object?>?;
+        _extractReplyValueOrThrow(replyList, controlChannelName, isNullValid: true);
       } catch (e, st) {
-        final bool wasActive = id == null ||
+        final bool wasActive =
+            id == null ||
             _PigeonChannelStreamRouter.unregister(
               eventsChannelName: eventsChannelName,
               binaryMessenger: controlChannel.binaryMessenger,
@@ -225,14 +182,9 @@ Stream<T> _pigeonChannelStream<T>({
         binaryMessenger: controlChannel.binaryMessenger,
         subscriptionId: id,
       );
-      final List<Object?>? replyList =
-          await controlChannel.send(<Object?>['cancel', id]) as List<Object?>?;
+      final List<Object?>? replyList = await controlChannel.send(<Object?>['cancel', id]) as List<Object?>?;
       if (replyList != null && replyList.length > 1) {
-        throw PlatformException(
-          code: replyList[0]! as String,
-          message: replyList[1] as String?,
-          details: replyList[2],
-        );
+        throw PlatformException(code: replyList[0]! as String, message: replyList[1] as String?, details: replyList[2]);
       }
     },
   );
@@ -250,9 +202,7 @@ bool _deepEquals(Object? a, Object? b) {
     return a == b;
   }
   if (a is List && b is List) {
-    return a.length == b.length &&
-        a.indexed
-            .every(((int, dynamic) item) => _deepEquals(item.$2, b[item.$1]));
+    return a.length == b.length && a.indexed.every(((int, dynamic) item) => _deepEquals(item.$2, b[item.$1]));
   }
   if (a is Map && b is Map) {
     if (a.length != b.length) {
@@ -301,7 +251,6 @@ int _deepHash(Object? value) {
   return value.hashCode;
 }
 
-
 enum EnginePhase {
   disabled,
   permissionRequired,
@@ -317,7 +266,7 @@ enum EnginePhase {
   interrupted,
   recovering,
   error,
-  osRestricted;
+  osRestricted,
 }
 
 enum EngineFailure {
@@ -330,60 +279,24 @@ enum EngineFailure {
   audioFocusDenied,
   blockedByAndroid,
   permissionMissing,
-  internal;
+  internal,
 }
 
-enum InterruptionCause {
-  audioFocus,
-  microphoneInUse;
-}
+enum InterruptionCause { audioFocus, microphoneInUse }
 
-enum AutomationSetting {
-  off,
-  manual,
-  smart;
-}
+enum AutomationSetting { off, manual, smart }
 
-enum DisconnectSetting {
-  stop,
-  pause;
-}
+enum DisconnectSetting { stop, pause }
 
-enum SoundMode {
-  natural,
-  balanced,
-  strong,
-  studio,
-  custom;
-}
+enum SoundMode { natural, balanced, strong, studio, custom }
 
-enum HeadphoneKind {
-  wired,
-  usb,
-  bluetooth;
-}
+enum HeadphoneKind { wired, usb, bluetooth }
 
-enum MicrophoneSetting {
-  automatic,
-  phone,
-  headset;
-}
+enum MicrophoneSetting { automatic, phone, headset }
 
-enum MotionSetting {
-  off,
-  reduced,
-  full;
-}
+enum MotionSetting { off, reduced, full }
 
-enum NoiseEnvironment {
-  quiet,
-  fan,
-  traffic,
-  wind,
-  hum,
-  conversation,
-  mixed;
-}
+enum NoiseEnvironment { quiet, fan, traffic, wind, hum, conversation, mixed }
 
 enum NativeEventType {
   deviceConnected,
@@ -400,22 +313,12 @@ enum NativeEventType {
   overlayChanged,
   notificationAction,
   serviceRecovered,
-  audioFocusChanged;
+  audioFocusChanged,
 }
 
-enum AppPermission {
-  microphone,
-  bluetooth,
-  notifications;
-}
+enum AppPermission { microphone, bluetooth, notifications }
 
-enum SystemPage {
-  overlay,
-  appDetails,
-  notifications,
-  battery,
-  autostart;
-}
+enum SystemPage { overlay, appDetails, notifications, battery, autostart }
 
 class SoundSettings {
   SoundSettings({
@@ -463,7 +366,8 @@ class SoundSettings {
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static SoundSettings decode(Object result) {
     result as List<Object?>;
@@ -489,7 +393,15 @@ class SoundSettings {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(mode, other.mode) && _deepEquals(strength, other.strength) && _deepEquals(voiceEnhancement, other.voiceEnhancement) && _deepEquals(highPassHz, other.highPassHz) && _deepEquals(gateEnabled, other.gateEnabled) && _deepEquals(gateThresholdDb, other.gateThresholdDb) && _deepEquals(autoLevel, other.autoLevel) && _deepEquals(outputGainDb, other.outputGainDb) && _deepEquals(adaptive, other.adaptive);
+    return _deepEquals(mode, other.mode) &&
+        _deepEquals(strength, other.strength) &&
+        _deepEquals(voiceEnhancement, other.voiceEnhancement) &&
+        _deepEquals(highPassHz, other.highPassHz) &&
+        _deepEquals(gateEnabled, other.gateEnabled) &&
+        _deepEquals(gateThresholdDb, other.gateThresholdDb) &&
+        _deepEquals(autoLevel, other.autoLevel) &&
+        _deepEquals(outputGainDb, other.outputGainDb) &&
+        _deepEquals(adaptive, other.adaptive);
   }
 
   @override
@@ -522,17 +434,12 @@ class HeadphonesInfo {
   bool hasMediaOutput;
 
   List<Object?> _toList() {
-    return <Object?>[
-      key,
-      kind,
-      name,
-      hasMicrophone,
-      hasMediaOutput,
-    ];
+    return <Object?>[key, kind, name, hasMicrophone, hasMediaOutput];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static HeadphonesInfo decode(Object result) {
     result as List<Object?>;
@@ -554,7 +461,11 @@ class HeadphonesInfo {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(key, other.key) && _deepEquals(kind, other.kind) && _deepEquals(name, other.name) && _deepEquals(hasMicrophone, other.hasMicrophone) && _deepEquals(hasMediaOutput, other.hasMediaOutput);
+    return _deepEquals(key, other.key) &&
+        _deepEquals(kind, other.kind) &&
+        _deepEquals(name, other.name) &&
+        _deepEquals(hasMicrophone, other.hasMicrophone) &&
+        _deepEquals(hasMediaOutput, other.hasMediaOutput);
   }
 
   @override
@@ -568,12 +479,7 @@ class HeadphonesInfo {
 }
 
 class KindSettings {
-  KindSettings({
-    required this.kind,
-    required this.autoStart,
-    required this.microphone,
-    this.sound,
-  });
+  KindSettings({required this.kind, required this.autoStart, required this.microphone, this.sound});
 
   HeadphoneKind kind;
 
@@ -584,16 +490,12 @@ class KindSettings {
   SoundSettings? sound;
 
   List<Object?> _toList() {
-    return <Object?>[
-      kind,
-      autoStart,
-      microphone,
-      sound,
-    ];
+    return <Object?>[kind, autoStart, microphone, sound];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static KindSettings decode(Object result) {
     result as List<Object?>;
@@ -614,7 +516,10 @@ class KindSettings {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(kind, other.kind) && _deepEquals(autoStart, other.autoStart) && _deepEquals(microphone, other.microphone) && _deepEquals(sound, other.sound);
+    return _deepEquals(kind, other.kind) &&
+        _deepEquals(autoStart, other.autoStart) &&
+        _deepEquals(microphone, other.microphone) &&
+        _deepEquals(sound, other.sound);
   }
 
   @override
@@ -654,19 +559,12 @@ class DeviceSettings {
   SoundSettings? sound;
 
   List<Object?> _toList() {
-    return <Object?>[
-      key,
-      kind,
-      name,
-      lastUsed,
-      autoStart,
-      microphone,
-      sound,
-    ];
+    return <Object?>[key, kind, name, lastUsed, autoStart, microphone, sound];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static DeviceSettings decode(Object result) {
     result as List<Object?>;
@@ -690,7 +588,13 @@ class DeviceSettings {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(key, other.key) && _deepEquals(kind, other.kind) && _deepEquals(name, other.name) && _deepEquals(lastUsed, other.lastUsed) && _deepEquals(autoStart, other.autoStart) && _deepEquals(microphone, other.microphone) && _deepEquals(sound, other.sound);
+    return _deepEquals(key, other.key) &&
+        _deepEquals(kind, other.kind) &&
+        _deepEquals(name, other.name) &&
+        _deepEquals(lastUsed, other.lastUsed) &&
+        _deepEquals(autoStart, other.autoStart) &&
+        _deepEquals(microphone, other.microphone) &&
+        _deepEquals(sound, other.sound);
   }
 
   @override
@@ -726,18 +630,12 @@ class CapsuleOptions {
   double opacity;
 
   List<Object?> _toList() {
-    return <Object?>[
-      enabled,
-      showOnConnect,
-      autoHideSeconds,
-      startExpanded,
-      motion,
-      opacity,
-    ];
+    return <Object?>[enabled, showOnConnect, autoHideSeconds, startExpanded, motion, opacity];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static CapsuleOptions decode(Object result) {
     result as List<Object?>;
@@ -760,7 +658,12 @@ class CapsuleOptions {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(enabled, other.enabled) && _deepEquals(showOnConnect, other.showOnConnect) && _deepEquals(autoHideSeconds, other.autoHideSeconds) && _deepEquals(startExpanded, other.startExpanded) && _deepEquals(motion, other.motion) && _deepEquals(opacity, other.opacity);
+    return _deepEquals(enabled, other.enabled) &&
+        _deepEquals(showOnConnect, other.showOnConnect) &&
+        _deepEquals(autoHideSeconds, other.autoHideSeconds) &&
+        _deepEquals(startExpanded, other.startExpanded) &&
+        _deepEquals(motion, other.motion) &&
+        _deepEquals(opacity, other.opacity);
   }
 
   @override
@@ -792,16 +695,12 @@ class RouteInfo {
   int sampleRate;
 
   List<Object?> _toList() {
-    return <Object?>[
-      callLink,
-      usesHeadsetMicrophone,
-      headsetHasNoMicrophone,
-      sampleRate,
-    ];
+    return <Object?>[callLink, usesHeadsetMicrophone, headsetHasNoMicrophone, sampleRate];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static RouteInfo decode(Object result) {
     result as List<Object?>;
@@ -822,7 +721,10 @@ class RouteInfo {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(callLink, other.callLink) && _deepEquals(usesHeadsetMicrophone, other.usesHeadsetMicrophone) && _deepEquals(headsetHasNoMicrophone, other.headsetHasNoMicrophone) && _deepEquals(sampleRate, other.sampleRate);
+    return _deepEquals(callLink, other.callLink) &&
+        _deepEquals(usesHeadsetMicrophone, other.usesHeadsetMicrophone) &&
+        _deepEquals(headsetHasNoMicrophone, other.headsetHasNoMicrophone) &&
+        _deepEquals(sampleRate, other.sampleRate);
   }
 
   @override
@@ -855,17 +757,12 @@ class PermissionStatus {
   bool batteryUnrestricted;
 
   List<Object?> _toList() {
-    return <Object?>[
-      microphone,
-      bluetooth,
-      notifications,
-      overlay,
-      batteryUnrestricted,
-    ];
+    return <Object?>[microphone, bluetooth, notifications, overlay, batteryUnrestricted];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static PermissionStatus decode(Object result) {
     result as List<Object?>;
@@ -887,7 +784,11 @@ class PermissionStatus {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(microphone, other.microphone) && _deepEquals(bluetooth, other.bluetooth) && _deepEquals(notifications, other.notifications) && _deepEquals(overlay, other.overlay) && _deepEquals(batteryUnrestricted, other.batteryUnrestricted);
+    return _deepEquals(microphone, other.microphone) &&
+        _deepEquals(bluetooth, other.bluetooth) &&
+        _deepEquals(notifications, other.notifications) &&
+        _deepEquals(overlay, other.overlay) &&
+        _deepEquals(batteryUnrestricted, other.batteryUnrestricted);
   }
 
   @override
@@ -949,7 +850,8 @@ class PhoneInfo {
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static PhoneInfo decode(Object result) {
     result as List<Object?>;
@@ -975,7 +877,15 @@ class PhoneInfo {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(model, other.model) && _deepEquals(androidVersion, other.androidVersion) && _deepEquals(apiLevel, other.apiLevel) && _deepEquals(hasAutostartSetting, other.hasAutostartSetting) && _deepEquals(lowLatencyAudio, other.lowLatencyAudio) && _deepEquals(outputSampleRate, other.outputSampleRate) && _deepEquals(outputBurst, other.outputBurst) && _deepEquals(callLinkSelection, other.callLinkSelection) && _deepEquals(silenceDetection, other.silenceDetection);
+    return _deepEquals(model, other.model) &&
+        _deepEquals(androidVersion, other.androidVersion) &&
+        _deepEquals(apiLevel, other.apiLevel) &&
+        _deepEquals(hasAutostartSetting, other.hasAutostartSetting) &&
+        _deepEquals(lowLatencyAudio, other.lowLatencyAudio) &&
+        _deepEquals(outputSampleRate, other.outputSampleRate) &&
+        _deepEquals(outputBurst, other.outputBurst) &&
+        _deepEquals(callLinkSelection, other.callLinkSelection) &&
+        _deepEquals(silenceDetection, other.silenceDetection);
   }
 
   @override
@@ -1068,7 +978,8 @@ class AppStatus {
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static AppStatus decode(Object result) {
     result as List<Object?>;
@@ -1102,7 +1013,23 @@ class AppStatus {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(phase, other.phase) && _deepEquals(failure, other.failure) && _deepEquals(interruption, other.interruption) && _deepEquals(device, other.device) && _deepEquals(connected, other.connected) && _deepEquals(route, other.route) && _deepEquals(automation, other.automation) && _deepEquals(onDisconnect, other.onDisconnect) && _deepEquals(sound, other.sound) && _deepEquals(kinds, other.kinds) && _deepEquals(devices, other.devices) && _deepEquals(capsule, other.capsule) && _deepEquals(permissions, other.permissions) && _deepEquals(armed, other.armed) && _deepEquals(overlayVisible, other.overlayVisible) && _deepEquals(bypass, other.bypass) && _deepEquals(onboardingDone, other.onboardingDone);
+    return _deepEquals(phase, other.phase) &&
+        _deepEquals(failure, other.failure) &&
+        _deepEquals(interruption, other.interruption) &&
+        _deepEquals(device, other.device) &&
+        _deepEquals(connected, other.connected) &&
+        _deepEquals(route, other.route) &&
+        _deepEquals(automation, other.automation) &&
+        _deepEquals(onDisconnect, other.onDisconnect) &&
+        _deepEquals(sound, other.sound) &&
+        _deepEquals(kinds, other.kinds) &&
+        _deepEquals(devices, other.devices) &&
+        _deepEquals(capsule, other.capsule) &&
+        _deepEquals(permissions, other.permissions) &&
+        _deepEquals(armed, other.armed) &&
+        _deepEquals(overlayVisible, other.overlayVisible) &&
+        _deepEquals(bypass, other.bypass) &&
+        _deepEquals(onboardingDone, other.onboardingDone);
   }
 
   @override
@@ -1254,7 +1181,8 @@ class LiveData {
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static LiveData decode(Object result) {
     result as List<Object?>;
@@ -1303,7 +1231,38 @@ class LiveData {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(sequence, other.sequence) && _deepEquals(inputDb, other.inputDb) && _deepEquals(inputPeakDb, other.inputPeakDb) && _deepEquals(outputDb, other.outputDb) && _deepEquals(noiseDb, other.noiseDb) && _deepEquals(reductionDb, other.reductionDb) && _deepEquals(voiceProbability, other.voiceProbability) && _deepEquals(voiceActive, other.voiceActive) && _deepEquals(environment, other.environment) && _deepEquals(environmentConfidence, other.environmentConfidence) && _deepEquals(mainsHz, other.mainsHz) && _deepEquals(howlMuting, other.howlMuting) && _deepEquals(howlDetections, other.howlDetections) && _deepEquals(clippedSamples, other.clippedSamples) && _deepEquals(inputBands, other.inputBands) && _deepEquals(noiseBands, other.noiseBands) && _deepEquals(outputBands, other.outputBands) && _deepEquals(inputWave, other.inputWave) && _deepEquals(outputWave, other.outputWave) && _deepEquals(processingMeanMicros, other.processingMeanMicros) && _deepEquals(processingP99Micros, other.processingP99Micros) && _deepEquals(processingMaxMicros, other.processingMaxMicros) && _deepEquals(blockMicros, other.blockMicros) && _deepEquals(sampleRate, other.sampleRate) && _deepEquals(lowLatencyOutput, other.lowLatencyOutput) && _deepEquals(latencyMs, other.latencyMs) && _deepEquals(bufferMs, other.bufferMs) && _deepEquals(underruns, other.underruns) && _deepEquals(droppedBlocks, other.droppedBlocks) && _deepEquals(muted, other.muted) && _deepEquals(inputName, other.inputName) && _deepEquals(outputName, other.outputName);
+    return _deepEquals(sequence, other.sequence) &&
+        _deepEquals(inputDb, other.inputDb) &&
+        _deepEquals(inputPeakDb, other.inputPeakDb) &&
+        _deepEquals(outputDb, other.outputDb) &&
+        _deepEquals(noiseDb, other.noiseDb) &&
+        _deepEquals(reductionDb, other.reductionDb) &&
+        _deepEquals(voiceProbability, other.voiceProbability) &&
+        _deepEquals(voiceActive, other.voiceActive) &&
+        _deepEquals(environment, other.environment) &&
+        _deepEquals(environmentConfidence, other.environmentConfidence) &&
+        _deepEquals(mainsHz, other.mainsHz) &&
+        _deepEquals(howlMuting, other.howlMuting) &&
+        _deepEquals(howlDetections, other.howlDetections) &&
+        _deepEquals(clippedSamples, other.clippedSamples) &&
+        _deepEquals(inputBands, other.inputBands) &&
+        _deepEquals(noiseBands, other.noiseBands) &&
+        _deepEquals(outputBands, other.outputBands) &&
+        _deepEquals(inputWave, other.inputWave) &&
+        _deepEquals(outputWave, other.outputWave) &&
+        _deepEquals(processingMeanMicros, other.processingMeanMicros) &&
+        _deepEquals(processingP99Micros, other.processingP99Micros) &&
+        _deepEquals(processingMaxMicros, other.processingMaxMicros) &&
+        _deepEquals(blockMicros, other.blockMicros) &&
+        _deepEquals(sampleRate, other.sampleRate) &&
+        _deepEquals(lowLatencyOutput, other.lowLatencyOutput) &&
+        _deepEquals(latencyMs, other.latencyMs) &&
+        _deepEquals(bufferMs, other.bufferMs) &&
+        _deepEquals(underruns, other.underruns) &&
+        _deepEquals(droppedBlocks, other.droppedBlocks) &&
+        _deepEquals(muted, other.muted) &&
+        _deepEquals(inputName, other.inputName) &&
+        _deepEquals(outputName, other.outputName);
   }
 
   @override
@@ -1317,11 +1276,7 @@ class LiveData {
 }
 
 class NativeEvent {
-  NativeEvent({
-    required this.type,
-    required this.detail,
-    required this.timeMillis,
-  });
+  NativeEvent({required this.type, required this.detail, required this.timeMillis});
 
   NativeEventType type;
 
@@ -1330,23 +1285,16 @@ class NativeEvent {
   int timeMillis;
 
   List<Object?> _toList() {
-    return <Object?>[
-      type,
-      detail,
-      timeMillis,
-    ];
+    return <Object?>[type, detail, timeMillis];
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static NativeEvent decode(Object result) {
     result as List<Object?>;
-    return NativeEvent(
-      type: result[0]! as NativeEventType,
-      detail: result[1]! as String,
-      timeMillis: result[2]! as int,
-    );
+    return NativeEvent(type: result[0]! as NativeEventType, detail: result[1]! as String, timeMillis: result[2]! as int);
   }
 
   @override
@@ -1371,7 +1319,6 @@ class NativeEvent {
   }
 }
 
-
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
   @override
@@ -1379,76 +1326,76 @@ class _PigeonCodec extends StandardMessageCodec {
     if (value is int) {
       buffer.putUint8(4);
       buffer.putInt64(value);
-    }    else if (value is EnginePhase) {
+    } else if (value is EnginePhase) {
       buffer.putUint8(129);
       writeValue(buffer, value.index);
-    }    else if (value is EngineFailure) {
+    } else if (value is EngineFailure) {
       buffer.putUint8(130);
       writeValue(buffer, value.index);
-    }    else if (value is InterruptionCause) {
+    } else if (value is InterruptionCause) {
       buffer.putUint8(131);
       writeValue(buffer, value.index);
-    }    else if (value is AutomationSetting) {
+    } else if (value is AutomationSetting) {
       buffer.putUint8(132);
       writeValue(buffer, value.index);
-    }    else if (value is DisconnectSetting) {
+    } else if (value is DisconnectSetting) {
       buffer.putUint8(133);
       writeValue(buffer, value.index);
-    }    else if (value is SoundMode) {
+    } else if (value is SoundMode) {
       buffer.putUint8(134);
       writeValue(buffer, value.index);
-    }    else if (value is HeadphoneKind) {
+    } else if (value is HeadphoneKind) {
       buffer.putUint8(135);
       writeValue(buffer, value.index);
-    }    else if (value is MicrophoneSetting) {
+    } else if (value is MicrophoneSetting) {
       buffer.putUint8(136);
       writeValue(buffer, value.index);
-    }    else if (value is MotionSetting) {
+    } else if (value is MotionSetting) {
       buffer.putUint8(137);
       writeValue(buffer, value.index);
-    }    else if (value is NoiseEnvironment) {
+    } else if (value is NoiseEnvironment) {
       buffer.putUint8(138);
       writeValue(buffer, value.index);
-    }    else if (value is NativeEventType) {
+    } else if (value is NativeEventType) {
       buffer.putUint8(139);
       writeValue(buffer, value.index);
-    }    else if (value is AppPermission) {
+    } else if (value is AppPermission) {
       buffer.putUint8(140);
       writeValue(buffer, value.index);
-    }    else if (value is SystemPage) {
+    } else if (value is SystemPage) {
       buffer.putUint8(141);
       writeValue(buffer, value.index);
-    }    else if (value is SoundSettings) {
+    } else if (value is SoundSettings) {
       buffer.putUint8(142);
       writeValue(buffer, value.encode());
-    }    else if (value is HeadphonesInfo) {
+    } else if (value is HeadphonesInfo) {
       buffer.putUint8(143);
       writeValue(buffer, value.encode());
-    }    else if (value is KindSettings) {
+    } else if (value is KindSettings) {
       buffer.putUint8(144);
       writeValue(buffer, value.encode());
-    }    else if (value is DeviceSettings) {
+    } else if (value is DeviceSettings) {
       buffer.putUint8(145);
       writeValue(buffer, value.encode());
-    }    else if (value is CapsuleOptions) {
+    } else if (value is CapsuleOptions) {
       buffer.putUint8(146);
       writeValue(buffer, value.encode());
-    }    else if (value is RouteInfo) {
+    } else if (value is RouteInfo) {
       buffer.putUint8(147);
       writeValue(buffer, value.encode());
-    }    else if (value is PermissionStatus) {
+    } else if (value is PermissionStatus) {
       buffer.putUint8(148);
       writeValue(buffer, value.encode());
-    }    else if (value is PhoneInfo) {
+    } else if (value is PhoneInfo) {
       buffer.putUint8(149);
       writeValue(buffer, value.encode());
-    }    else if (value is AppStatus) {
+    } else if (value is AppStatus) {
       buffer.putUint8(150);
       writeValue(buffer, value.encode());
-    }    else if (value is LiveData) {
+    } else if (value is LiveData) {
       buffer.putUint8(151);
       writeValue(buffer, value.encode());
-    }    else if (value is NativeEvent) {
+    } else if (value is NativeEvent) {
       buffer.putUint8(152);
       writeValue(buffer, value.encode());
     } else {
@@ -1530,18 +1477,14 @@ class SmartAudioApi {
   /// Constructor for [SmartAudioApi]. The [binaryMessenger] named argument is
   /// available for dependency injection. If it is left null, the default
   /// BinaryMessenger will be used which routes to the host platform.
-  SmartAudioApi({
-      BinaryMessenger? binaryMessenger, 
-      String messageChannelSuffix = '', 
-      })
-      : pigeonVar_binaryMessenger = binaryMessenger,
-        pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+  SmartAudioApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
 
   final BinaryMessenger? pigeonVar_binaryMessenger;
   static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
 
   final String pigeonVar_messageChannelSuffix;
-
 
   Future<AppStatus> getStatus() async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.software_anc.SmartAudioApi.getStatus$pigeonVar_messageChannelSuffix';
@@ -1553,11 +1496,10 @@ class SmartAudioApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as AppStatus;
   }
 
@@ -1571,11 +1513,10 @@ class SmartAudioApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as PhoneInfo;
   }
 
@@ -1590,11 +1531,10 @@ class SmartAudioApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return (pigeonVar_replyValue! as List<Object?>).cast<NativeEvent>();
   }
 
@@ -1607,12 +1547,7 @@ class SmartAudioApi {
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   Future<void> pause() async {
@@ -1624,12 +1559,7 @@ class SmartAudioApi {
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   Future<void> stop() async {
@@ -1641,12 +1571,7 @@ class SmartAudioApi {
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   Future<void> setAutomation(AutomationSetting automation) async {
@@ -1658,16 +1583,12 @@ class SmartAudioApi {
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[automation]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   Future<void> setDisconnectAction(DisconnectSetting action) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.software_anc.SmartAudioApi.setDisconnectAction$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.software_anc.SmartAudioApi.setDisconnectAction$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1675,12 +1596,7 @@ class SmartAudioApi {
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[action]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   /// Loads a preset for the current headphones.
@@ -1693,12 +1609,7 @@ class SmartAudioApi {
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[mode]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   Future<void> setSound(SoundSettings sound) async {
@@ -1710,12 +1621,7 @@ class SmartAudioApi {
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[sound]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   Future<void> setKind(KindSettings kind) async {
@@ -1727,12 +1633,7 @@ class SmartAudioApi {
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[kind]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   Future<void> setDevice(DeviceSettings device) async {
@@ -1744,12 +1645,7 @@ class SmartAudioApi {
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[device]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   Future<void> forgetDevice(String key) async {
@@ -1761,12 +1657,7 @@ class SmartAudioApi {
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[key]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   Future<void> setCapsule(CapsuleOptions options) async {
@@ -1778,16 +1669,12 @@ class SmartAudioApi {
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[options]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   Future<void> resetCapsulePosition() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.software_anc.SmartAudioApi.resetCapsulePosition$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.software_anc.SmartAudioApi.resetCapsulePosition$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1795,12 +1682,7 @@ class SmartAudioApi {
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   /// Plays the unprocessed sound for comparison.
@@ -1813,12 +1695,7 @@ class SmartAudioApi {
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[bypass]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   Future<void> finishOnboarding() async {
@@ -1830,17 +1707,13 @@ class SmartAudioApi {
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   /// Shows Android's permission dialog. Returns whether the permission is granted now.
   Future<bool> requestPermission(AppPermission permission) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.software_anc.SmartAudioApi.requestPermission$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.software_anc.SmartAudioApi.requestPermission$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1849,11 +1722,10 @@ class SmartAudioApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[permission]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as bool;
   }
 
@@ -1866,12 +1738,7 @@ class SmartAudioApi {
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[page]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
   }
 
   /// The current status at once, then every change.

@@ -87,8 +87,17 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
             'permission on a separate page. You can hide it at any time.',
         action: 'Allow floating control',
         onAction: () async {
-          final capsule = widget.status.capsule..enabled = true;
-          await engine.setCapsule(capsule);
+          final capsule = widget.status.capsule;
+          await engine.setCapsule(
+            CapsuleOptions(
+              enabled: true,
+              showOnConnect: capsule.showOnConnect,
+              autoHideSeconds: capsule.autoHideSeconds,
+              startExpanded: capsule.startExpanded,
+              motion: capsule.motion,
+              opacity: capsule.opacity,
+            ),
+          );
           if (!widget.status.permissions.overlay) await engine.openSystemPage(SystemPage.overlay);
         },
         done: widget.status.capsule.enabled && permissions.overlay,
@@ -141,7 +150,11 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                 if (step.onAction != null && step.done)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: Text('Allowed', textAlign: TextAlign.center, style: context.text.labelLarge!.copyWith(color: context.sound.voice)),
+                    child: Text(
+                      'Done',
+                      textAlign: TextAlign.center,
+                      style: context.text.labelLarge!.copyWith(color: context.sound.voice),
+                    ),
                   ),
                 SizedBox(
                   height: 60,
@@ -175,7 +188,29 @@ class _QuietingWave extends CustomPainter {
 
   final SoundColors colors;
 
-  static const _voice = [0.1, 0.35, 0.7, 0.4, 0.15, 0.08, 0.5, 0.9, 0.6, 0.3, 0.1, 0.06, 0.4, 0.75, 0.5, 0.2, 0.08, 0.3, 0.6, 0.35, 0.1];
+  static const _voice = [
+    0.1,
+    0.35,
+    0.7,
+    0.4,
+    0.15,
+    0.08,
+    0.5,
+    0.9,
+    0.6,
+    0.3,
+    0.1,
+    0.06,
+    0.4,
+    0.75,
+    0.5,
+    0.2,
+    0.08,
+    0.3,
+    0.6,
+    0.35,
+    0.1,
+  ];
 
   @override
   void paint(Canvas canvas, Size size) {

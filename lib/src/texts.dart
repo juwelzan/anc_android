@@ -6,9 +6,7 @@ import 'native/engine.dart';
   final name = device?.name ?? 'Headphones';
   return switch (status.phase) {
     EnginePhase.disabled =>
-      device == null
-          ? ('Connect headphones', 'The microphone is off.')
-          : ('Ready', '$name connected. The microphone is off.'),
+      device == null ? ('Connect headphones', 'The microphone is off.') : ('Ready', '$name connected. The microphone is off.'),
     EnginePhase.permissionRequired => (
       'Microphone access needed',
       'The app cannot hear your surroundings without it. Sound is processed on this phone and never stored.',
@@ -18,14 +16,10 @@ import 'native/engine.dart';
     EnginePhase.headphoneDetected || EnginePhase.bluetoothDetected => ('$name connected', 'Checking the connection.'),
     EnginePhase.preparing || EnginePhase.starting => ('Starting', name),
     EnginePhase.active =>
-      status.bypass
-          ? ('Original sound', 'Noise reduction is off for comparison.')
-          : ('Reducing noise', _routeText(status, name)),
+      status.bypass ? ('Original sound', 'Noise reduction is off for comparison.') : ('Reducing noise', _routeText(status, name)),
     EnginePhase.paused => (
       'Paused',
-      status.interruption == null
-          ? 'The microphone is off.'
-          : 'Another app took over the sound. Resume when you are ready.',
+      status.interruption == null ? 'The microphone is off.' : 'Another app took over the sound. Resume when you are ready.',
     ),
     EnginePhase.deviceDisconnected => ('$name disconnected', 'Continues when it reconnects within ten minutes.'),
     EnginePhase.interrupted => (

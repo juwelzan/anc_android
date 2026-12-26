@@ -57,7 +57,10 @@ class _Performance extends StatelessWidget {
           'Delay is calculated from the time stamps Android gives for microphone and output. '
           'It does not include the radio link of Bluetooth headphones that Android does not know about.',
       children: [
-        ValueRow('Delay, microphone to headphones', live.latencyMs == null ? 'Not reported' : '${live.latencyMs!.toStringAsFixed(1)} ms'),
+        ValueRow(
+          'Delay, microphone to headphones',
+          live.latencyMs == null ? 'Not reported' : '${live.latencyMs!.toStringAsFixed(1)} ms',
+        ),
         ValueRow('Waiting in the output buffer', '${live.bufferMs.toStringAsFixed(1)} ms'),
         ValueRow('Low delay output', live.lowLatencyOutput ? 'Yes' : 'Refused by Android', warning: !live.lowLatencyOutput),
         ValueRow('Processing time used, average', load(live.processingMeanMicros)),

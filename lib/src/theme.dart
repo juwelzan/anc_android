@@ -25,12 +25,8 @@ class SoundColors extends ThemeExtension<SoundColors> {
   );
 
   @override
-  SoundColors copyWith({Color? voice, Color? noise, Color? muted, Color? line}) => SoundColors(
-    voice: voice ?? this.voice,
-    noise: noise ?? this.noise,
-    muted: muted ?? this.muted,
-    line: line ?? this.line,
-  );
+  SoundColors copyWith({Color? voice, Color? noise, Color? muted, Color? line}) =>
+      SoundColors(voice: voice ?? this.voice, noise: noise ?? this.noise, muted: muted ?? this.muted, line: line ?? this.line);
 
   @override
   SoundColors lerp(SoundColors? other, double t) => other == null
@@ -82,17 +78,16 @@ ThemeData buildTheme(Brightness brightness) {
     outlineVariant: sound.line,
   );
   final base = ThemeData(colorScheme: scheme, scaffoldBackgroundColor: ground);
-  final text = base.textTheme
-      .apply(bodyColor: ink, displayColor: ink)
-      .copyWith(
-        headlineLarge: TextStyle(color: ink, fontSize: 34, height: 1.12, fontWeight: FontWeight.w600, letterSpacing: -0.8),
-        titleLarge: TextStyle(color: ink, fontSize: 24, height: 1.2, fontWeight: FontWeight.w600, letterSpacing: -0.4),
-        titleMedium: TextStyle(color: ink, fontSize: 16, height: 1.35, fontWeight: FontWeight.w600),
-        bodyLarge: TextStyle(color: ink, fontSize: 16, height: 1.4),
-        bodyMedium: TextStyle(color: sound.muted, fontSize: 14, height: 1.42),
-        labelLarge: TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w600),
-        labelMedium: TextStyle(color: sound.muted, fontSize: 13, height: 1.3),
-      );
+  final plain = base.textTheme.apply(bodyColor: ink, displayColor: ink);
+  final text = plain.copyWith(
+    headlineLarge: plain.headlineLarge!.copyWith(fontSize: 34, height: 1.12, fontWeight: FontWeight.w600, letterSpacing: -0.8),
+    titleLarge: plain.titleLarge!.copyWith(fontSize: 24, height: 1.2, fontWeight: FontWeight.w600, letterSpacing: -0.4),
+    titleMedium: plain.titleMedium!.copyWith(letterSpacing: 0, fontSize: 16, height: 1.35, fontWeight: FontWeight.w600),
+    bodyLarge: plain.bodyLarge!.copyWith(letterSpacing: 0, fontSize: 16, height: 1.4),
+    bodyMedium: plain.bodyMedium!.copyWith(letterSpacing: 0, color: sound.muted, fontSize: 14, height: 1.42),
+    labelLarge: plain.labelLarge!.copyWith(letterSpacing: 0, fontSize: 15, fontWeight: FontWeight.w600),
+    labelMedium: plain.labelMedium!.copyWith(letterSpacing: 0, color: sound.muted, fontSize: 13, height: 1.3),
+  );
   return base.copyWith(
     textTheme: text,
     extensions: [sound],

@@ -152,10 +152,7 @@ class _SoundChoice extends ConsumerWidget {
           child: Row(
             children: [
               Expanded(child: Text('Noise reduction', style: context.text.titleMedium)),
-              Text(
-                '${(sound.strength * 100).round()} %',
-                style: context.text.titleMedium!.copyWith(fontFeatures: figures),
-              ),
+              Text('${(sound.strength * 100).round()} %', style: context.text.titleMedium!.copyWith(fontFeatures: figures)),
             ],
           ),
         ),
@@ -168,8 +165,8 @@ class _SoundChoice extends ConsumerWidget {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
             children: [
               TextButton(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SoundPage())),

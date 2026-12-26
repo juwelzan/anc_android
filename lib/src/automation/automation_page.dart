@@ -23,7 +23,8 @@ class AutomationPage extends ConsumerWidget {
         Section(
           title: 'In the background',
           note: switch (status.automation) {
-            AutomationSetting.off => 'Nothing runs unless you start it in the app. A session you started continues when you leave the app.',
+            AutomationSetting.off =>
+              'Nothing runs unless you start it in the app. A session you started continues when you leave the app.',
             AutomationSetting.manual =>
               'The app stays ready behind a notification. You start it from there, from the floating control or in the app.',
             AutomationSetting.smart =>
@@ -70,7 +71,9 @@ class AutomationPage extends ConsumerWidget {
           title: 'When headphones disconnect',
           children: [
             ChoiceRow(
-              title: status.onDisconnect == DisconnectSetting.stop ? 'The session ends.' : 'The session waits ten minutes for them to return.',
+              title: status.onDisconnect == DisconnectSetting.stop
+                  ? 'The session ends.'
+                  : 'The session waits ten minutes for them to return.',
               choices: const {DisconnectSetting.stop: 'Stop', DisconnectSetting.pause: 'Wait'},
               value: status.onDisconnect,
               onChanged: engine.setDisconnectAction,
@@ -89,7 +92,8 @@ class AutomationPage extends ConsumerWidget {
             ),
             _Permission(
               title: 'Notifications',
-              purpose: 'Shows whether the microphone is on, with controls. Without it you only see this in the list of active apps.',
+              purpose:
+                  'Shows whether the microphone is on, with controls. Without it you only see this in the list of active apps.',
               granted: permissions.notifications,
               onAllow: () => _request(engine, AppPermission.notifications, SystemPage.notifications),
             ),
@@ -170,17 +174,23 @@ class _Capsule extends ConsumerWidget {
     final engine = ref.read(engineProvider);
     final capsule = status.capsule;
     final usable = capsule.enabled && status.permissions.overlay;
-    void change({bool? enabled, bool? showOnConnect, int? autoHide, bool? startExpanded, MotionSetting? motion, double? opacity}) =>
-        engine.setCapsule(
-          CapsuleOptions(
-            enabled: enabled ?? capsule.enabled,
-            showOnConnect: showOnConnect ?? capsule.showOnConnect,
-            autoHideSeconds: autoHide ?? capsule.autoHideSeconds,
-            startExpanded: startExpanded ?? capsule.startExpanded,
-            motion: motion ?? capsule.motion,
-            opacity: opacity ?? capsule.opacity,
-          ),
-        );
+    void change({
+      bool? enabled,
+      bool? showOnConnect,
+      int? autoHide,
+      bool? startExpanded,
+      MotionSetting? motion,
+      double? opacity,
+    }) => engine.setCapsule(
+      CapsuleOptions(
+        enabled: enabled ?? capsule.enabled,
+        showOnConnect: showOnConnect ?? capsule.showOnConnect,
+        autoHideSeconds: autoHide ?? capsule.autoHideSeconds,
+        startExpanded: startExpanded ?? capsule.startExpanded,
+        motion: motion ?? capsule.motion,
+        opacity: opacity ?? capsule.opacity,
+      ),
+    );
     return Section(
       title: 'Floating control',
       note: 'A small pill above other apps while a session runs. Tap it for controls, drag it to move it.',

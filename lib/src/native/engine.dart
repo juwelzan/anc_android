@@ -9,18 +9,12 @@ final engineProvider = Provider<SmartAudioApi>((ref) => SmartAudioApi());
 
 /// The current status at once, then every change. After the app was closed and opened again this is
 /// how the interface finds a session that kept running.
-final statusProvider = StreamProvider<AppStatus>(
-  (ref) => ref.watch(engineProvider).watchStatus(),
-);
+final statusProvider = StreamProvider<AppStatus>((ref) => ref.watch(engineProvider).watchStatus());
 
 /// Measurements while a session runs. Costs nothing while no widget watches it.
-final liveProvider = StreamProvider.autoDispose<LiveData>(
-  (ref) => ref.watch(engineProvider).watchLiveData(),
-);
+final liveProvider = StreamProvider.autoDispose<LiveData>((ref) => ref.watch(engineProvider).watchLiveData());
 
-final phoneInfoProvider = FutureProvider<PhoneInfo>(
-  (ref) => ref.watch(engineProvider).getPhoneInfo(),
-);
+final phoneInfoProvider = FutureProvider<PhoneInfo>((ref) => ref.watch(engineProvider).getPhoneInfo());
 
 /// Everything that happened lately, newest first.
 final eventsProvider = StreamProvider.autoDispose<List<NativeEvent>>((ref) async* {
@@ -34,8 +28,7 @@ final eventsProvider = StreamProvider.autoDispose<List<NativeEvent>>((ref) async
 });
 
 extension PhaseInfo on EnginePhase {
-  bool get isRunning =>
-      this == EnginePhase.preparing || this == EnginePhase.starting || this == EnginePhase.active;
+  bool get isRunning => this == EnginePhase.preparing || this == EnginePhase.starting || this == EnginePhase.active;
 
   bool get inSession =>
       isRunning ||

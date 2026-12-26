@@ -4,4 +4,6 @@
     <color name="voice">#1F8A78</color>
     <color name="voice_bright">#63E0C4</color>
     <color name="noise_bright">#F2935A</color>
+    <color name="ground">#EFF2F1</color>
+    <color name="icon_ground">#101616</color>
 </resources>

@@ -6,8 +6,7 @@ import 'package:pigeon/pigeon.dart';
 @ConfigurePigeon(
   PigeonOptions(
     dartOut: 'lib/src/native/smart_audio_api.g.dart',
-    kotlinOut:
-        'android/app/src/main/kotlin/com/softwareanc/software_anc/bridge/SmartAudioApi.g.kt',
+    kotlinOut: 'android/app/src/main/kotlin/com/softwareanc/software_anc/bridge/SmartAudioApi.g.kt',
     kotlinOptions: KotlinOptions(package: 'com.softwareanc.software_anc.bridge'),
     dartPackageName: 'software_anc',
   ),
@@ -120,12 +119,7 @@ class HeadphonesInfo {
 }
 
 class KindSettings {
-  KindSettings({
-    required this.kind,
-    required this.autoStart,
-    required this.microphone,
-    this.sound,
-  });
+  KindSettings({required this.kind, required this.autoStart, required this.microphone, this.sound});
   HeadphoneKind kind;
   bool autoStart;
   MicrophoneSetting microphone;
