@@ -14,7 +14,6 @@ import com.softwareanc.audiocore.dsp.NoiseGate
 import com.softwareanc.audiocore.dsp.SILENCE_DB
 import com.softwareanc.audiocore.dsp.SpectralDenoiser
 import com.softwareanc.audiocore.dsp.StftWindows
-import com.softwareanc.audiocore.dsp.amplitudeToDb
 import com.softwareanc.audiocore.dsp.dbToAmplitude
 import com.softwareanc.audiocore.dsp.peakLevel
 import com.softwareanc.audiocore.dsp.rootMeanSquare
@@ -42,14 +41,18 @@ public class VoicePipeline(public val sampleRate: Int, initial: ProcessingConfig
     private val highPass = Biquad()
     private val hum = HumFilter(sampleRate).apply { prepare(block) }
     private val denoiser = SpectralDenoiser(sampleRate, windows)
-    private val environment = EnvironmentAnalyzer(sampleRate, fftSize, windows.analysis.sumOf { it.toDouble() * it }.toFloat(), blocksPerSecond)
     private val gate = NoiseGate(blocksPerSecond)
     private val clarity = Array(3) { Biquad() }
     private val autoLevel = AutomaticGainControl(blocksPerSecond)
     private val compressor = Compressor(blocksPerSecond)
     private val outputGain = GainRamp()
     private val limiter = Limiter(sampleRate)
-    private val howl = HowlGuard(denoiser.bins, sampleRate, fftSize, blocksPerSecond)
+    private val windowPower = windows.analysis.sumOf { it.toDouble() * it }.toFloat()
+
+    /** Turns summed FFT bin powers into mean square level, where 1 is full scale. */
+    public val spectrumScale: Float = 2f / (windowPower * fftSize)
+    private val environment = EnvironmentAnalyzer(sampleRate, fftSize, spectrumScale, blocksPerSecond)
+    private val howl = HowlGuard(denoiser.bins, sampleRate, fftSize, blocksPerSecond, spectrumScale)
     private val wetGain = GainRamp()
     private val dryGain = GainRamp(0f)
     private val muteGain = GainRamp(0f)
@@ -107,7 +110,6 @@ public class VoicePipeline(public val sampleRate: Int, initial: ProcessingConfig
     public val spectrumNoise: FloatArray get() = denoiser.estimator.noise
     public val spectrumGain: FloatArray get() = denoiser.gain
     public val hzPerBin: Float = sampleRate.toFloat() / fftSize
-    public val spectrumScale: Float = 2f / (windows.analysis.sumOf { it.toDouble() * it }.toFloat() * fftSize)
 
     /** Processes [block] samples from [input] into [output]. */
     public fun process(input: FloatArray, output: FloatArray) {
@@ -121,7 +123,7 @@ public class VoicePipeline(public val sampleRate: Int, initial: ProcessingConfig
         hum.process(work, block)
         denoiser.process(work, work)
         environment.update(denoiser.power, denoiser.estimator.noise, denoiser.voice.isActive, hum.mainsHz > 0f)
-        howl.update(denoiser.power, amplitudeToDb(inputRms))
+        howl.update(denoiser.power, limiter.reductionDb)
         adapt()
 
         val config = applied!!
@@ -187,8 +189,6 @@ public class VoicePipeline(public val sampleRate: Int, initial: ProcessingConfig
         var targetHighPass = config.highPassHz
         if (config.adaptive) {
             when (environment.environment) {
-                // Little to remove, so leave the voice alone.
-                Environment.QUIET -> targetScale = 0.6f
                 // Voices cannot be separated from voices; strong settings only add artefacts.
                 Environment.CONVERSATION -> targetScale = 0.75f
                 Environment.TRAFFIC -> targetHighPass = max(config.highPassHz, 110f)

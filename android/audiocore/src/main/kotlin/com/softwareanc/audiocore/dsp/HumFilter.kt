@@ -72,14 +72,18 @@ public class HumFilter(private val sampleRate: Int) {
         var found = NONE
         for (index in MAINS.indices) if (hasHumLines(MAINS[index])) found = index
 
-        if (found != NONE && found == candidate) votes = minOf(votes + 1, MAX_VOTES)
-        else if (found != NONE && votes == 0) {
+        // Speech covers hum for seconds at a time, so a window without hum counts for much less than
+        // a window with it.
+        if (found != NONE && (found == candidate || votes == 0)) {
             candidate = found
-            votes = 1
-        } else votes = max(votes - 1, 0)
+            votes = minOf(votes + HIT, MAX_VOTES)
+            if (votes >= VOTES_TO_ENGAGE) votes = MAX_VOTES
+        } else {
+            votes = max(votes - 1, 0)
+        }
 
         if (!enabled || votes == 0) release()
-        else if (votes >= VOTES_TO_ENGAGE && mainsHz != MAINS[candidate]) engage(candidate)
+        else if (votes == MAX_VOTES && mainsHz != MAINS[candidate]) engage(candidate)
     }
 
     /**
@@ -147,8 +151,9 @@ public class HumFilter(private val sampleRate: Int) {
         const val FAR_BINS = 12
         const val NOTCH_WIDTH_HZ = 6f
 
-        /** Each vote is worth about a third of a second. */
-        const val VOTES_TO_ENGAGE = 3
-        const val MAX_VOTES = 6
+        /** Three windows with hum engage the filter. It is released after eight seconds without. */
+        const val HIT = 4
+        const val VOTES_TO_ENGAGE = 11
+        const val MAX_VOTES = 24
     }
 }

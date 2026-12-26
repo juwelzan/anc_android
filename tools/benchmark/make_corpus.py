@@ -4,7 +4,7 @@ Speech comes from the voices built into macOS (`say`), so nothing is downloaded 
 of a real person is involved. Noise is synthesised from fixed random seeds. The generated audio is
 for local measurement only and is not part of the app or the repository.
 
-Usage: python make_corpus.py <output folder> [--seed N]
+Usage: python make_corpus.py <output folder> [--seed N] [--held-out]
 """
 
 import argparse
@@ -27,6 +27,12 @@ TALKERS = {
     "Karen": "These days a chicken leg is a rare dish. Rice is often served in round bowls. The juice of lemons makes fine punch.",
     "Moira": "The box was thrown beside the parked truck. The hogs were fed chopped corn and garbage. Four hours of steady work faced us.",
     "Eddy (English (US))": "A large size in stockings is hard to sell. The boy was there when the sun rose. A rod is used to catch pink salmon.",
+}
+HELD_OUT_TALKERS = {
+    "Aman": "The stray cat gave birth to kittens. The young girl gave no clear response. The meal was cooked before the bell rang.",
+    "Flo (English (US))": "What joy there is in living. A king ruled the state in the early days. The ship was torn apart on the sharp reef.",
+    "Reed (English (UK))": "Sickness kept him home the third week. The wide road shimmered in the hot sun. The lazy cow lay in the cool grass.",
+    "Grandma (English (US))": "Lift the square stone over the fence. The rope will bind the seven books at once. Hop over the fence and plunge in.",
 }
 BABBLE = [
     ("Flo (English (UK))", "Well, I told them the meeting was moved to Thursday, but nobody had read the message, so we waited for almost an hour."),
@@ -130,12 +136,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--held-out", action="store_true", help="use talkers and sentences that were not used for tuning")
     args = parser.parse_args()
+    talkers = HELD_OUT_TALKERS if args.held_out else TALKERS
     (args.output / "clean").mkdir(parents=True, exist_ok=True)
     (args.output / "noisy").mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(6) as pool:
-        speech = list(pool.map(lambda kv: say(*kv, folder), TALKERS.items()))
+        speech = list(pool.map(lambda kv: say(*kv, folder), talkers.items()))
         crowd = list(pool.map(lambda kv: say(*kv, folder), BABBLE))
 
     def babble(rng, n):

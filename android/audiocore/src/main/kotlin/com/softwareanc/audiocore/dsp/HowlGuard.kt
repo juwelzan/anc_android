@@ -7,15 +7,24 @@ import kotlin.math.max
  * Detects acoustic feedback and tells the pipeline to mute for a moment.
  *
  * Routes that play through the phone speaker are never monitored, but Android cannot tell a
- * Bluetooth loudspeaker from Bluetooth headphones, so a second safeguard is needed. Feedback is a
- * single frequency that dominates the spectrum, stays in place, and is loud or growing.
+ * Bluetooth loudspeaker from Bluetooth headphones, so a second safeguard is needed. Two signs count
+ * as feedback: a single frequency that dominates the spectrum, stays in place and is loud or
+ * growing (only its own level counts, so speech that starts over a steady hum is not mistaken for
+ * feedback); or a limiter that has been working hard without a break, which no voice causes.
  */
-public class HowlGuard(private val bins: Int, sampleRate: Int, fftSize: Int, private val framesPerSecond: Float) {
+public class HowlGuard(
+    private val bins: Int,
+    sampleRate: Int,
+    fftSize: Int,
+    private val framesPerSecond: Float,
+    private val powerScale: Float,
+) {
     private val firstBin = (250f * fftSize / sampleRate).toInt()
     private val history = FloatArray((HISTORY_S * framesPerSecond).toInt().coerceAtLeast(2))
     private var historyIndex = 0
     private var peakBin = 0
     private var steadyFrames = 0
+    private var overloadFrames = 0
     private var muteFrames = 0
 
     /** True while the output should be muted. */
@@ -25,12 +34,16 @@ public class HowlGuard(private val bins: Int, sampleRate: Int, fftSize: Int, pri
     public var detections: Int = 0
         private set
 
-    /** @param levelDb level of the whole input block in dBFS. */
-    public fun update(power: FloatArray, levelDb: Float) {
+    /**
+     * @param power input power per bin.
+     * @param limiterDb how much the output limiter reduced the previous block.
+     */
+    public fun update(power: FloatArray, limiterDb: Float) {
         if (muteFrames > 0) {
             muteFrames--
             return
         }
+        overloadFrames = if (limiterDb > OVERLOAD_DB) overloadFrames + 1 else 0
         var best = firstBin
         var total = 0f
         for (k in firstBin until bins) {
@@ -43,21 +56,26 @@ public class HowlGuard(private val bins: Int, sampleRate: Int, fftSize: Int, pri
 
         steadyFrames = if (dominant && abs(best - peakBin) <= 1) steadyFrames + 1 else 0
         peakBin = best
+        val levelDb = powerToDb(peak * powerScale)
         val earlier = history[historyIndex]
         history[historyIndex] = levelDb
         historyIndex = (historyIndex + 1) % history.size
 
         val threatening = levelDb > LOUD_DB || (levelDb > AUDIBLE_DB && levelDb - earlier > GROWTH_DB)
-        if (steadyFrames > STEADY_S * framesPerSecond && threatening) {
+        val tonal = steadyFrames > STEADY_S * framesPerSecond && threatening
+        if (tonal || overloadFrames > OVERLOAD_S * framesPerSecond) {
             muteFrames = (MUTE_S * framesPerSecond).toInt()
             steadyFrames = 0
+            overloadFrames = 0
             detections++
         }
     }
 
     public fun reset() {
-        history.fill(SILENCE_DB)
+        // Nothing counts as growth until there is a real history to compare with.
+        history.fill(Float.MAX_VALUE)
         steadyFrames = 0
+        overloadFrames = 0
         muteFrames = 0
         detections = 0
     }
@@ -74,5 +92,7 @@ public class HowlGuard(private val bins: Int, sampleRate: Int, fftSize: Int, pri
         const val LOUD_DB = -20f
         const val AUDIBLE_DB = -45f
         const val GROWTH_DB = 8f
+        const val OVERLOAD_DB = 2f
+        const val OVERLOAD_S = 0.5f
     }
 }

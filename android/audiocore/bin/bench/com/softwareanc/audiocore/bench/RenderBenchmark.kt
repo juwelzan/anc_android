@@ -5,6 +5,9 @@ import com.softwareanc.audiocore.dsp.GainRule
 import com.softwareanc.audiocore.dsp.LogMmseGain
 import com.softwareanc.audiocore.dsp.SpectralDenoiser
 import com.softwareanc.audiocore.dsp.StftWindows
+import com.softwareanc.audiocore.pipeline.ProcessingConfig
+import com.softwareanc.audiocore.pipeline.ProcessingMode
+import com.softwareanc.audiocore.pipeline.VoicePipeline
 import java.io.File
 
 /** One processing setup to compare. [create] returns a fresh processor for every file. */
@@ -65,13 +68,39 @@ private fun tuningSweep(): List<Variant> {
     }
 }
 
-private fun bounds(): List<Variant> = listOf(1f, 2f, 4f, 6f).map { ratio ->
-    Variant("minOverMinimum $ratio") {
-        denoiser(StftWindows.lowDelay(1024, 128, 256), tuning = DenoiserTuning(minOverMinimum = ratio))
+/** The complete chain as shipped. */
+private fun modes(): List<Variant> {
+    fun variant(name: String, config: ProcessingConfig) = Variant(name) {
+        val p = VoicePipeline(RATE, config)
+        BlockProcessor(p.block, p.latencySamples, p::process)
     }
+    return ProcessingMode.entries.filter { it != ProcessingMode.CUSTOM }.map { variant("mode ${it.name.lowercase()}", ProcessingConfig.preset(it)) } +
+        variant("mode balanced, not adaptive", ProcessingConfig(adaptive = false)) +
+        variant("mode balanced, no voice clarity", ProcessingConfig(voiceEnhancement = 0f))
 }
 
-private val suites = mapOf("bounds" to ::bounds, "stages" to ::stageComparison, "tuning" to ::tuningSweep)
+private val suites = mapOf("modes" to ::modes, "stages" to ::stageComparison, "tuning" to ::tuningSweep)
+
+/** Prints which environment the analyzer named for each noise type, and the features behind it. */
+private fun reportEnvironments(folder: File) {
+    val files = folder.listFiles { f -> f.extension == "wav" }!!.sorted()
+    println("%-14s %-34s %6s %6s %6s %6s %6s %6s".format("condition", "share of time named", "noise", "low", "var", "lowvar", "sparse", "conf"))
+    for ((condition, group) in files.groupBy { it.name.substringBeforeLast("_") }) {
+        val named = sortedMapOf<String, Int>()
+        val features = DoubleArray(6)
+        var count = 0
+        for (file in group) {
+            val probe = EnvironmentProbe()
+            probe.run(WavFile.read(file).samples) { environment, values ->
+                named.merge(environment.name.lowercase(), 1, Int::plus)
+                for (i in values.indices) features[i] += values[i].toDouble()
+                count++
+            }
+        }
+        val shares = named.entries.sortedByDescending { it.value }.take(3).joinToString(" ") { "${it.key} ${100 * it.value / count}%" }
+        println("%-14s %-34s ".format(condition, shares) + features.joinToString(" ") { "%6.2f".format(it / count) })
+    }
+}
 
 /** Renders one file and removes the known delay, so the scorer can compare sample by sample. */
 public fun render(input: FloatArray, processor: BlockProcessor): FloatArray {
@@ -91,6 +120,7 @@ public fun render(input: FloatArray, processor: BlockProcessor): FloatArray {
 
 public fun main(args: Array<String>) {
     require(args.size == 3 && args[2] in suites) { "Usage: <corpus folder> <output folder> <${suites.keys.joinToString("|")}>" }
+    if (args[2] == "modes") reportEnvironments(File(args[0], "noisy"))
     val inputs = File(args[0], "noisy").listFiles { f -> f.extension == "wav" }!!.sorted()
     val outputRoot = File(args[1])
     val variants = suites.getValue(args[2])()
