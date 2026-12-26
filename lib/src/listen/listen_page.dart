@@ -40,7 +40,10 @@ class ListenPage extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                SizedBox(height: 168, child: SoundField(active: active)),
+                SizedBox(
+                  height: (MediaQuery.sizeOf(context).height * 0.26).clamp(120, 260),
+                  child: SoundField(active: active),
+                ),
                 const SizedBox(height: 12),
                 _Readings(active: active),
                 const SizedBox(height: 24),

@@ -77,6 +77,8 @@ void main() {
     testWidgets('changes mode, strength and comparison', (tester) async {
       final engine = await open(tester, status(phase: EnginePhase.active, device: buds()));
       await tester.tap(find.text('Natural voice'));
+      await tester.ensureVisible(find.text('Hear the original'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Hear the original'));
       expect(engine.calls, ['mode natural', 'bypass true']);
       await tester.drag(find.byType(Slider), const Offset(200, 0));

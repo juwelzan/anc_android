@@ -97,7 +97,7 @@ extension MicrophoneText on MicrophoneSetting {
 extension EnvironmentText on NoiseEnvironment {
   String get label => switch (this) {
     NoiseEnvironment.quiet => 'Quiet',
-    NoiseEnvironment.fan => 'Steady noise',
+    NoiseEnvironment.fan => 'Steady',
     NoiseEnvironment.traffic => 'Traffic',
     NoiseEnvironment.wind => 'Wind',
     NoiseEnvironment.hum => 'Mains hum',
