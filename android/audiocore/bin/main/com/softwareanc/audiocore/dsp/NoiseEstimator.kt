@@ -46,6 +46,7 @@ public class NoiseEstimator(
     private val segmentMinimum = Array(SEGMENTS) { FloatArray(bins) }
     private val runningMinimum = FloatArray(bins)
     private val pastMinimum = FloatArray(bins)
+    private val minOverMinimum = tuning.minOverMinimum
     private val maxOverMinimum = tuning.maxOverMinimum
     private var segment = 0
     private var segmentsSeen = 0
@@ -77,7 +78,7 @@ public class NoiseEstimator(
             shortTermPower[k] = shortTermSmoothing * shortTermPower[k] + (1f - shortTermSmoothing) * power[k]
             runningMinimum[k] = min(runningMinimum[k], shortTermPower[k])
             val minimum = min(runningMinimum[k], pastMinimum[k])
-            val lowerBound = if (segmentsSeen >= SEGMENTS) minimum else 0f
+            val lowerBound = if (segmentsSeen >= SEGMENTS) minimum * minOverMinimum else 0f
             noise[k] = max(min(max(tracked, lowerBound), minimum * maxOverMinimum), MIN_NOISE)
         }
         if (++segmentPosition == segmentFrames) startSegment()

@@ -16,6 +16,8 @@ package com.softwareanc.audiocore.dsp
  * @property minimumSmoothing smoothing ahead of the minimum tracker, in seconds. It must be short
  *   enough for the level to fall to the noise floor between two words.
  * @property minimumWindow time after which power that never dropped counts as noise, in seconds.
+ * @property minOverMinimum lowest ratio of the noise estimate to the recent minimum, as a power
+ *   ratio. It makes up for part of the 9 dB described below, which speeds up reaction to new noise.
  * @property maxOverMinimum highest ratio of the noise estimate to the recent minimum, as a power
  *   ratio. In steady noise the minimum lies about 9 dB below the mean, so this must exceed 8.
  */
@@ -27,5 +29,6 @@ public data class DenoiserTuning(
     val noisePriorDb: Float = 10f,
     val minimumSmoothing: Float = 0.01f,
     val minimumWindow: Float = 1.5f,
+    val minOverMinimum: Float = 4f,
     val maxOverMinimum: Float = 16f,
 )
