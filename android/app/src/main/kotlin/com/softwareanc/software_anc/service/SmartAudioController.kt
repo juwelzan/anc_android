@@ -238,6 +238,17 @@ class SmartAudioController(private val app: Context) {
         notifyListeners()
     }
 
+    /** Plays the untouched sound for comparison. Not stored: every start of the app begins with processing on. */
+    fun setBypass(bypass: Boolean) {
+        engine.bypass = bypass
+        notifyListeners()
+    }
+
+    fun resetCapsulePosition() {
+        store.resetCapsulePosition()
+        notifyListeners()
+    }
+
     private fun applySound() {
         val sound = settings.soundFor(state.device)
         if (engine.sound != sound) engine.sound = sound
