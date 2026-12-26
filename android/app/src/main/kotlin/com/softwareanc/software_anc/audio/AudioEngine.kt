@@ -86,6 +86,10 @@ class AudioEngine(private val context: Context, private val devices: DeviceMonit
     private var blockedSince = 0L
     private var reportedSilence = false
 
+    /** The headphones are being removed. This session stays silent whatever Android reports next. */
+    @Volatile
+    private var headphonesLeaving = false
+
     @Volatile
     private var recordings: List<AudioRecordingConfiguration> = emptyList()
 
@@ -116,6 +120,7 @@ class AudioEngine(private val context: Context, private val devices: DeviceMonit
     private val becomingNoisy = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             // Sent before the sound moves to the speaker, where it would feed back into the microphone.
+            headphonesLeaving = true
             session?.muted = true
         }
     }
@@ -166,6 +171,7 @@ class AudioEngine(private val context: Context, private val devices: DeviceMonit
     private fun watch() {
         reportedSilence = false
         blockedSince = 0L
+        headphonesLeaving = false
         watchingNoise = true
         context.registerReceiver(becomingNoisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
         audio.registerAudioRecordingCallback(recordingCallback, control)
@@ -204,9 +210,9 @@ class AudioEngine(private val context: Context, private val devices: DeviceMonit
 
     /** Lets sound out only while it demonstrably goes to headphones. */
     private fun checkRoute(session: AudioSession, plan: RoutePlan): Failure? {
-        if (plan.output.transport == Transport.PHONE_SPEAKER) return null // Simulated headphones stay silent.
+        if (plan.output.id < 0) return null // Simulated headphones of the debug build stay silent.
         val transport = session.outputDevice?.let { DeviceMonitor.transportOf(it.type) }
-        val safe = transport != null && transport !in OPEN_AIR
+        val safe = transport != null && transport !in OPEN_AIR && !headphonesLeaving
         if (session.muted == safe) session.muted = !safe
         if (safe) {
             routeDeadline = SystemClock.elapsedRealtime() + ROUTE_TIMEOUT_MS

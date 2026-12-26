@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Two hues carry meaning everywhere in the app: one for voice, one for noise. -->
+    <color name="voice">#1F8A78</color>
+    <color name="voice_bright">#63E0C4</color>
+    <color name="noise_bright">#F2935A</color>
+</resources>

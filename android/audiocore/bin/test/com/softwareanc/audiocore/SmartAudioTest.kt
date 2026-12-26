@@ -301,7 +301,7 @@ class SmartAudioMachineTest {
             var state = SmartState()
             var open = false
             repeat(80) {
-                val event = when (random.nextInt(15)) {
+                val event = when (random.nextInt(16)) {
                     0 -> Event.AppOpened
                     1 -> Event.PermissionChanged(random.nextInt(5) > 0)
                     2 -> Event.PolicyChanged(policies.random(random))
@@ -314,7 +314,8 @@ class SmartAudioMachineTest {
                     10 -> Event.FocusLost(random.nextBoolean())
                     11 -> Event.FocusRegained
                     12 -> if (state.phase == Phase.STANDBY) Event.Recovered(listOf(wired, buds).random(random).key) else Event.UserStart
-                    13 -> Event.MicrophoneSilenced(random.nextBoolean())
+                    13 -> Event.RouteChoiceChanged
+                    14 -> Event.MicrophoneSilenced(random.nextBoolean())
                     else -> Event.TimerFired(Timer.entries.random(random))
                 }
                 val before = state

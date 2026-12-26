@@ -96,6 +96,9 @@ public sealed interface Event {
     /** Android restarted the app after ending it in the middle of a session with [key]. */
     public data class Recovered(val key: String) : Event
     public data class HeadphonesChanged(val connected: List<Headphones>) : Event
+
+    /** The user chose another microphone for the current headphones. */
+    public data object RouteChoiceChanged : Event
     public data object UserStart : Event
     public data object UserPause : Event
     public data object UserStop : Event
@@ -199,6 +202,9 @@ public object SmartAudioMachine {
             if (device == null || state.phase !in IDLE) Transition(state) else detected(state, device, resuming = true)
         }
         is Event.HeadphonesChanged -> headphonesChanged(state, event.connected)
+        Event.RouteChoiceChanged -> if (state.phase in RUNNING) {
+            begin(state, state.device).let { it.copy(effects = listOf(Effect.Close) + it.effects) }
+        } else Transition(state)
         Event.UserStart -> userStart(state.copy(armed = true))
         Event.UserPause -> if (state.inSession && state.phase != Phase.PAUSED) {
             close(state.copy(phase = Phase.PAUSED, interruption = null, armed = true))
@@ -277,7 +283,7 @@ public object SmartAudioMachine {
     }
 
     private fun sessionDeviceChanged(state: SmartState, current: Headphones, added: Headphones?): Transition {
-        val running = state.phase == Phase.ACTIVE || state.phase == Phase.STARTING || state.phase == Phase.PREPARING
+        val running = state.phase in RUNNING
         val target = if (added != null && running && state.policy.startsAutomatically(added)) added else current
         if (!running || target == state.device) return Transition(state.copy(device = target))
         val start = begin(state, target)
@@ -373,6 +379,7 @@ public object SmartAudioMachine {
         device = null, failure = null, interruption = null, attempts = 0, resumeKey = null,
     )
 
+    private val RUNNING = setOf(Phase.PREPARING, Phase.STARTING, Phase.ACTIVE)
     private val DETECTED = setOf(Phase.HEADPHONE_DETECTED, Phase.BLUETOOTH_DETECTED)
     private val IDLE = setOf(Phase.DISABLED, Phase.PERMISSION_REQUIRED, Phase.STANDBY, Phase.MONITORING, Phase.ERROR, Phase.OS_RESTRICTED)
 }

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Software ANC</string>
+    <string name="headphones">Headphones</string>
+
+    <string name="mode_natural">Natural voice</string>
+    <string name="mode_balanced">Balanced</string>
+    <string name="mode_strong">Strong</string>
+    <string name="mode_studio">Studio voice</string>
+    <string name="mode_custom">Custom</string>
+
+    <string name="status_off">Off</string>
+    <string name="status_off_detail">Open the app to start</string>
+    <string name="status_permission">Microphone access needed</string>
+    <string name="status_permission_detail">Open the app to allow the microphone</string>
+    <string name="status_connected">%1$s connected</string>
+    <string name="status_standby_detail">Ready. The microphone is off</string>
+    <string name="status_waiting">Waiting for headphones</string>
+    <string name="status_microphone_off">The microphone is off</string>
+    <string name="status_checking">Checking the connection</string>
+    <string name="status_starting">Starting</string>
+    <string name="status_active">Reducing noise</string>
+    <string name="status_paused">Paused</string>
+    <string name="status_disconnected">%1$s disconnected</string>
+    <string name="status_disconnected_detail">Continues when it reconnects</string>
+    <string name="status_interrupted">Interrupted</string>
+    <string name="status_microphone_busy">Another app is using the microphone</string>
+    <string name="status_audio_busy">A call or another app is using audio</string>
+    <string name="status_recovering">Trying again</string>
+    <string name="status_error">Could not start</string>
+    <string name="status_restricted">%1$s ready</string>
+    <string name="status_restricted_detail">Android needs your tap before the microphone can open</string>
+
+    <string name="failure_no_headphones">Connect headphones first</string>
+    <string name="failure_unsupported">These headphones are not supported</string>
+    <string name="failure_microphone">The microphone could not be opened</string>
+    <string name="failure_output">Sound does not reach the headphones</string>
+    <string name="failure_call_link">The headset microphone did not connect</string>
+    <string name="failure_stream">The audio connection was lost</string>
+    <string name="failure_focus">Another app is using audio</string>
+    <string name="failure_blocked">Android is blocking the microphone</string>
+    <string name="failure_internal">Something went wrong</string>
+
+    <string name="action_start">Start</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_turn_off">Turn off</string>
+
+    <string name="channel_status">Status</string>
+    <string name="channel_status_detail">Shows whether the microphone is in use, with controls</string>
+    <string name="channel_prompts">Ready to start</string>
+    <string name="channel_prompts_detail">Tells you when headphones are ready and a tap is needed</string>
+    <string name="standby_purpose">Waits for headphones chosen by the user, so that voice noise reduction can start when they are connected. Used instead of the connected device type when the user has not granted Bluetooth access. The microphone is closed while waiting.</string>
+</resources>

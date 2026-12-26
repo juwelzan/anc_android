@@ -50,7 +50,9 @@ class DeviceMonitor(context: Context, private val salt: String, private val onCh
         val address = if (Build.VERSION.SDK_INT >= 28 && transport in ADDRESSABLE) device.address else ""
         // Android reports the phone's own model name for the analog jack.
         val name = if (transport in NAMELESS) "" else device.productName?.toString().orEmpty().trim()
-        return AudioPort(device.id, transport, name, if (address.isBlank()) "" else anonymize(address), device.isSink)
+        // Without the Bluetooth permission Android hides all but the end of the address. Using only
+        // the end keeps a device recognisable when the permission is granted or withdrawn.
+        return AudioPort(device.id, transport, name, if (address.isBlank()) "" else anonymize(address.takeLast(5)), device.isSink)
     }
 
     private fun anonymize(address: String): String =
