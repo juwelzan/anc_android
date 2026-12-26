@@ -48,7 +48,7 @@ public data class ProcessingConfig(
             ProcessingMode.NATURAL -> ProcessingConfig(mode, strength = 0.4f, voiceEnhancement = 0f, highPassHz = 70f)
             ProcessingMode.BALANCED -> ProcessingConfig(mode)
             ProcessingMode.STRONG -> ProcessingConfig(mode, strength = 0.95f, highPassHz = 100f, gateEnabled = true)
-            ProcessingMode.STUDIO -> ProcessingConfig(mode, voiceEnhancement = 0.8f, highPassHz = 90f, autoLevel = true)
+            ProcessingMode.STUDIO -> ProcessingConfig(mode, voiceEnhancement = 0.5f, highPassHz = 90f, autoLevel = true)
             ProcessingMode.CUSTOM -> ProcessingConfig(mode)
         }
 
