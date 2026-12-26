@@ -5,12 +5,14 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import com.softwareanc.audiocore.engine.AutomationMode
 import com.softwareanc.audiocore.engine.Event
 import com.softwareanc.software_anc.controller
+import com.softwareanc.software_anc.overlay.CapsuleController
 
 /**
  * Keeps the process alive while the user wants the app ready or running, with a notification that
@@ -18,8 +20,16 @@ import com.softwareanc.software_anc.controller
  */
 class SmartAudioService : Service() {
     private val notification by lazy { StatusNotification(this) }
+    private val capsule by lazy { CapsuleController(this, controller) }
     private var shownType: Int? = null
     private var finished = false
+
+    override fun onCreate() {
+        super.onCreate()
+        capsule.attach()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) = capsule.onConfigurationChanged()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -95,6 +105,7 @@ class SmartAudioService : Service() {
     override fun onTaskRemoved(rootIntent: Intent?) = Unit
 
     override fun onDestroy() {
+        capsule.detach()
         controller.onServiceStopped(this)
         super.onDestroy()
     }

@@ -98,9 +98,12 @@ class AudioEngine(private val context: Context, private val devices: DeviceMonit
     var live: LiveStatus? = null
         private set
 
-    /** True while somebody is looking at the meters. Without viewers the engine measures only rarely. */
-    @Volatile
-    var hasViewers: Boolean = false
+    private val viewers = java.util.concurrent.CopyOnWriteArraySet<Any>()
+
+    /** Says that [viewer] shows live meters. Without viewers the engine measures only once a second. */
+    fun setViewing(viewer: Any, viewing: Boolean) {
+        if (viewing) viewers.add(viewer) else viewers.remove(viewer)
+    }
 
     /** Settings that take effect at once, also in a running session. */
     @Volatile
@@ -205,7 +208,7 @@ class AudioEngine(private val context: Context, private val devices: DeviceMonit
         }
         val frame = session.telemetry()
         live = LiveStatus(frame, session, plan, nameOf(session.inputDevice), nameOf(session.outputDevice), session.latencyMs(frame))
-        control.postDelayed({ supervise(id) }, if (hasViewers || session.muted) VIEWED_INTERVAL_MS else QUIET_INTERVAL_MS)
+        control.postDelayed({ supervise(id) }, if (viewers.isNotEmpty() || session.muted) VIEWED_INTERVAL_MS else QUIET_INTERVAL_MS)
     }
 
     /** Lets sound out only while it demonstrably goes to headphones. */

@@ -40,6 +40,15 @@ class SmartAudioController(private val app: Context) {
         fun onAppEvent(event: AppEvent) = Unit
     }
 
+    /** True while the floating control is on screen. */
+    var overlayVisible = false
+        set(value) {
+            if (field == value) return
+            field = value
+            record(AppEventType.OVERLAY_CHANGED, if (value) "Shown" else "Hidden")
+            notifyListeners()
+        }
+
     val store = SettingsStore(app)
     val devices = DeviceMonitor(app, store.salt) { send(Event.HeadphonesChanged(it)) }
     val engine = AudioEngine(app, devices, ::send)
@@ -103,7 +112,10 @@ class SmartAudioController(private val app: Context) {
         rememberSession(after)
         applySound()
         syncService()
-        if (before != after) notifyListeners()
+        if (before != after) {
+            SmartTileService.refresh(app)
+            notifyListeners()
+        }
     }
 
     private fun carryOut(effect: Effect) {

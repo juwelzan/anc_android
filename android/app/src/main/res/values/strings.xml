@@ -46,6 +46,20 @@
     <string name="action_resume">Resume</string>
     <string name="action_stop">Stop</string>
     <string name="action_turn_off">Turn off</string>
+    <string name="action_open_app">Open app</string>
+    <string name="action_hide">Hide</string>
+    <string name="action_disable_capsule">Don\'t show again</string>
+    <string name="action_expand">Show controls</string>
+    <string name="action_collapse">Collapse</string>
+
+    <string name="capsule_strength">Noise reduction</string>
+    <string name="capsule_percent">%1$d%%</string>
+    <string name="capsule_microphone">Microphone</string>
+    <string name="capsule_output">Output</string>
+    <string name="capsule_closed">Closed</string>
+    <string name="capsule_voice">Voice</string>
+    <string name="capsule_noise">Noise −%1$d dB</string>
+    <string name="capsule_silent">Quiet</string>
 
     <string name="channel_status">Status</string>
     <string name="channel_status_detail">Shows whether the microphone is in use, with controls</string>

@@ -31,8 +31,8 @@ class DebugReceiver : BroadcastReceiver() {
             "stop" -> controller.send(Event.UserStop)
             "off", "manual", "smart" -> controller.updateSettings { it.copy(mode = AutomationMode.valueOf(command.uppercase())) }
             "onboarded" -> controller.store.onboardingDone = true
-            "watch" -> controller.engine.hasViewers = true
-            "unwatch" -> controller.engine.hasViewers = false
+            "watch" -> controller.engine.setViewing(DebugReceiver::class, true)
+            "unwatch" -> controller.engine.setViewing(DebugReceiver::class, false)
         }
         val live = controller.engine.live
         Log.i("DebugReceiver", "phase=${controller.state.phase} armed=${controller.state.armed} failure=${controller.state.failure} " +
