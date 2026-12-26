@@ -12,13 +12,14 @@ import kotlin.math.min
 public class SpectralDenoiser(
     sampleRate: Int,
     windows: StftWindows,
-    private val tuning: DenoiserTuning = DenoiserTuning(),
+    tuning: DenoiserTuning = DenoiserTuning(),
     ruleFactory: (bins: Int, framesPerSecond: Float, tuning: DenoiserTuning) -> GainRule = ::LogMmseGain,
 ) {
     private val stft = Stft(windows)
     private val framesPerSecond = sampleRate.toFloat() / windows.hop
     private val rule = ruleFactory(stft.bins, framesPerSecond, tuning)
     private val rawGain = FloatArray(stft.bins)
+    private val pauseGainSmoothing = smoothingCoefficient(tuning.pauseGainTime, framesPerSecond)
     private val processor = SpectrumProcessor(::processSpectrum)
 
     public val bins: Int = stft.bins
@@ -33,18 +34,16 @@ public class SpectralDenoiser(
     public val power: FloatArray = FloatArray(bins)
 
     /** Gain applied per bin in the latest frame. */
-    public val gain: FloatArray = FloatArray(bins)
+    public val gain: FloatArray = FloatArray(bins) { 1f }
 
     /** Largest attenuation applied to a bin, in dB. Zero passes audio through, only delayed. */
     public var maxSuppressionDb: Float = 0f
         set(value) {
             field = value
-            pauseFloor = suppressionFloor(value)
-            speechFloor = suppressionFloor(max(value - tuning.speechReliefDb, 0f))
+            targetFloor = suppressionFloor(value)
         }
 
-    private var pauseFloor = 1f
-    private var speechFloor = 1f
+    private var targetFloor = 1f
     private var floor = 1f
     private val floorSmoothing = smoothingCoefficient(0.05f, framesPerSecond)
 
@@ -58,7 +57,6 @@ public class SpectralDenoiser(
         voice.update(power, estimator.noise)
 
         // The floor glides, so changing the strength while audio runs causes no click.
-        val targetFloor = pauseFloor + (speechFloor - pauseFloor) * voice.probability
         floor = floorSmoothing * floor + (1f - floorSmoothing) * targetFloor
         if (!estimator.isWarmedUp) {
             rawGain.fill(1f)
@@ -71,7 +69,13 @@ public class SpectralDenoiser(
         val last = bins - 1
         gain[0] = rawGain[0]
         gain[last] = rawGain[last]
-        for (k in 1 until last) gain[k] = 0.25f * rawGain[k - 1] + 0.5f * rawGain[k] + 0.25f * rawGain[k + 1]
+        // Isolated noise peaks flicker during pauses and would sound like short tones, so gains
+        // are also smoothed over time there. During speech they stay fully responsive.
+        val memory = pauseGainSmoothing * (1f - voice.probability)
+        for (k in 1 until last) {
+            val smooth = 0.25f * rawGain[k - 1] + 0.5f * rawGain[k] + 0.25f * rawGain[k + 1]
+            gain[k] = memory * gain[k] + (1f - memory) * smooth
+        }
         for (k in 0 until bins) {
             re[k] *= gain[k]
             im[k] *= gain[k]
@@ -94,6 +98,7 @@ public class SpectralDenoiser(
         rule.reset()
         estimator.reset()
         voice.reset()
+        gain.fill(1f)
         floor = 1f
     }
 }

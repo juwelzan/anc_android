@@ -32,14 +32,11 @@ public interface GainRule {
 public class DecisionDirectedSnr(bins: Int, framesPerSecond: Float, tuning: DenoiserTuning = DenoiserTuning()) {
     private val smoothing = smoothingCoefficient(tuning.snrTime, framesPerSecond)
 
-    /** The lower limit hides musical noise. */
-    private val minPrior = dbToPower(tuning.minPriorDb)
-
     /** Clean speech power estimated for the previous frame. */
     private val previousSpeech = FloatArray(bins)
 
     public fun prior(k: Int, posterior: Float, noise: Float): Float =
-        max(smoothing * (previousSpeech[k] / noise) + (1f - smoothing) * max(posterior - 1f, 0f), minPrior)
+        max(smoothing * (previousSpeech[k] / noise) + (1f - smoothing) * max(posterior - 1f, 0f), MIN_PRIOR)
 
     public fun commit(k: Int, gain: Float, power: Float) {
         previousSpeech[k] = gain * gain * power
@@ -47,6 +44,11 @@ public class DecisionDirectedSnr(bins: Int, framesPerSecond: Float, tuning: Deno
 
     public fun reset() {
         previousSpeech.fill(0f)
+    }
+
+    private companion object {
+        /** -25 dB. A limit of -15 dB made no measurable difference. */
+        const val MIN_PRIOR = 0.0031622776f
     }
 }
 

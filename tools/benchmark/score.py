@@ -4,6 +4,9 @@ Usage: python score.py <corpus folder> <rendered folder> [--by-condition] [--jso
 
 Every metric is computed on the span after the one-second noise lead-in, so the time the noise
 estimator needs to settle is not counted.
+
+"musical" is the change in log spectral kurtosis during pauses. Zero means the residual noise has
+the same texture as the original; clearly positive values indicate musical noise.
 """
 
 import argparse
@@ -19,7 +22,7 @@ from scipy.io import wavfile
 from scipy.signal import resample_poly
 
 RATE = 48_000
-METRICS = ["SI-SDR", "segSNR", "STOI", "PESQ-WB", "pause dB"]
+METRICS = ["SI-SDR", "segSNR", "STOI", "PESQ-WB", "pause dB", "musical"]
 
 
 def si_sdr(clean, x):
@@ -33,14 +36,29 @@ def frame_power(x, n):
     return np.mean(x[: len(x) // n * n].reshape(-1, n) ** 2, axis=1)
 
 
+def log_kurtosis(x, pauses, frame):
+    """Peakiness of the spectrum over time in pauses. Isolated tonal blips raise it."""
+    size = 1024
+    window = np.hanning(size)
+    starts = [s for s in range(0, len(x) - size, size // 2) if pauses[s // frame] and pauses[min((s + size) // frame, len(pauses) - 1)]]
+    if len(starts) < 20:
+        return np.nan
+    power = np.abs(np.fft.rfft(np.stack([x[s : s + size] * window for s in starts]))) ** 2
+    power = power[:, 10:170]  # about 0.5 to 8 kHz
+    centred = power - power.mean(axis=0)
+    return float(np.mean(np.log(np.mean(centred**4, axis=0) / (np.mean(centred**2, axis=0) ** 2 + 1e-40))))
+
+
 def score(job):
-    clean_path, path = job
+    clean_path, noisy_path, path = job
     warnings.filterwarnings("ignore")
     _, clean = wavfile.read(clean_path)
     _, x = wavfile.read(path)
+    _, noisy = wavfile.read(noisy_path)
     n = min(len(clean), len(x))
     clean = clean[RATE:n].astype(np.float64)
     x = x[RATE:n].astype(np.float64)
+    noisy = noisy[RATE:n].astype(np.float64)
 
     frame = RATE // 50
     speech_power = frame_power(clean, frame)
@@ -55,6 +73,7 @@ def score(job):
         stoi(clean16, x16, 16_000),
         pesq(16_000, clean16, x16, "wb"),
         float(10 * np.log10(np.mean(frame_power(x, frame)[pauses]) + 1e-12)) if pauses.any() else np.nan,
+        log_kurtosis(x, pauses, frame) - log_kurtosis(noisy, pauses, frame),
     ]
 
 
@@ -77,7 +96,7 @@ def main():
     variants = {"unprocessed": args.corpus / "noisy"}
     variants.update({p.name: p for p in sorted(args.rendered.iterdir()) if p.is_dir()})
 
-    jobs = [(args.corpus / "clean" / f"{i['name']}.wav", folder / f"{i['name']}.wav") for folder in variants.values() for i in items]
+    jobs = [(args.corpus / "clean" / f"{i['name']}.wav", args.corpus / "noisy" / f"{i['name']}.wav", folder / f"{i['name']}.wav") for folder in variants.values() for i in items]
     with ProcessPoolExecutor(8) as pool:
         scores = np.array(list(pool.map(score, jobs, chunksize=4))).reshape(len(variants), len(items), -1)
 

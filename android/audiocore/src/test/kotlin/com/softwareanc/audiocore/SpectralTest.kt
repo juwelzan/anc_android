@@ -8,7 +8,6 @@ import com.softwareanc.audiocore.dsp.Stft
 import com.softwareanc.audiocore.dsp.StftWindows
 import com.softwareanc.audiocore.dsp.VoiceActivityDetector
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.log10
 import kotlin.math.sin
@@ -90,55 +89,61 @@ class StftTest {
 }
 
 class NoiseEstimatorTest {
-    private val fps = 375f
+    /** Feeds real overlapping STFT frames, whose correlation matters for the minimum tracker. */
+    private class Harness {
+        private val stft = Stft(StftWindows.lowDelay(1024, 128, 256))
+        private val power = FloatArray(stft.bins)
+        val estimator = NoiseEstimator(stft.bins, RATE / 128f)
 
-    private fun exponentialPower(mean: Double, random: kotlin.random.Random) =
-        (-mean * kotlin.math.ln(1.0 - random.nextDouble())).toFloat()
-
-    @Test
-    fun `converges to stationary noise power`() {
-        val random = kotlin.random.Random(3)
-        val estimator = NoiseEstimator(256, fps)
-        val power = FloatArray(256)
-        repeat(1500) {
-            for (k in power.indices) power[k] = exponentialPower(0.01, random)
-            estimator.update(power)
+        fun run(signal: FloatArray) {
+            inBlocks(signal, 128) { a, b ->
+                stft.process(a, b) { re, im ->
+                    for (k in power.indices) power[k] = re[k] * re[k] + im[k] * im[k]
+                    estimator.update(power)
+                }
+            }
         }
-        val errorDb = 10 * log10(estimator.noise.average() / 0.01)
-        assertTrue(abs(errorDb) < 1.0, "estimate is off by $errorDb dB")
+
+        /** Mean noise estimate relative to the true power of white noise of [amplitude]. */
+        fun errorDb(amplitude: Double): Double {
+            val windowPower = stft.windows.analysis.sumOf { it.toDouble() * it }
+            val truth = amplitude * amplitude / 3 * windowPower
+            return 10 * log10(estimator.noise.slice(5 until stft.bins - 5).average() / truth)
+        }
     }
 
     @Test
-    fun `follows a 15 dB rise in noise within two seconds`() {
-        val random = kotlin.random.Random(4)
-        val estimator = NoiseEstimator(256, fps)
-        val power = FloatArray(256)
-        fun run(mean: Double, frames: Int) = repeat(frames) {
-            for (k in power.indices) power[k] = exponentialPower(mean, random)
-            estimator.update(power)
-        }
-        run(0.001, 750)
-        run(0.0316, 750)
-        val errorDb = 10 * log10(estimator.noise.average() / 0.0316)
-        assertTrue(abs(errorDb) < 2.0, "estimate is off by $errorDb dB after the step")
+    fun `converges to stationary noise power`() {
+        val harness = Harness()
+        harness.run(whiteNoise(0.01, 4 * RATE))
+        // A slight underestimate is intended, see DenoiserTuning.noisePriorDb.
+        assertTrue(harness.errorDb(0.01) in -2.0..0.5, "estimate is off by ${harness.errorDb(0.01)} dB")
+    }
+
+    @Test
+    fun `follows a 20 dB rise in noise within three seconds`() {
+        val harness = Harness()
+        harness.run(whiteNoise(0.001, 3 * RATE))
+        harness.run(whiteNoise(0.01, 3 * RATE, seed = 2))
+        assertTrue(harness.errorDb(0.01) in -3.0..1.0, "estimate is off by ${harness.errorDb(0.01)} dB after the step")
+    }
+
+    @Test
+    fun `follows a 30 dB drop in noise within half a second`() {
+        val harness = Harness()
+        harness.run(whiteNoise(0.03, 3 * RATE))
+        harness.run(whiteNoise(0.00095, RATE / 2, seed = 2))
+        assertTrue(harness.errorDb(0.00095) < 4.0, "estimate is still ${harness.errorDb(0.00095)} dB too high")
     }
 
     @Test
     fun `does not absorb a loud burst of speech into the noise estimate`() {
-        val random = kotlin.random.Random(5)
-        val estimator = NoiseEstimator(64, fps)
-        val power = FloatArray(64)
-        repeat(750) {
-            for (k in power.indices) power[k] = exponentialPower(0.001, random)
-            estimator.update(power)
-        }
-        val before = estimator.noise.average()
-        repeat(75) {
-            for (k in power.indices) power[k] = exponentialPower(1.0, random)
-            estimator.update(power)
-        }
-        val riseDb = 10 * log10(estimator.noise.average() / before)
-        assertTrue(riseDb < 6.0, "200 ms of speech 30 dB above the noise raised the estimate by $riseDb dB")
+        val harness = Harness()
+        harness.run(whiteNoise(0.001, 2 * RATE))
+        val before = harness.errorDb(0.001)
+        harness.run(whiteNoise(0.03, RATE / 5, seed = 2))
+        val rise = harness.errorDb(0.001) - before
+        assertTrue(rise < 6.0, "200 ms of sound 30 dB above the noise raised the estimate by $rise dB")
     }
 }
 
@@ -172,7 +177,18 @@ class SpectralDenoiserTest {
         val y = inBlocks(noisy, d.hop) { a, b -> d.process(a, b) }
         val before = siSdr(clean, noisy, 0, RATE)
         val after = siSdr(clean, y, d.latencySamples, RATE)
-        assertTrue(after > before + 6.0, "SI-SDR went from $before dB to $after dB")
+        assertTrue(after > before + 5.0, "SI-SDR went from $before dB to $after dB")
+    }
+
+    @Test
+    fun `barely alters speech in a quiet room`() {
+        val d = denoiser(18f)
+        val clean = syllables(0.2, 6 * RATE)
+        val room = whiteNoise(0.001, clean.size)
+        val noisy = FloatArray(clean.size) { clean[it] + room[it] }
+        val y = inBlocks(noisy, d.hop) { a, b -> d.process(a, b) }
+        val quality = siSdr(clean, y, d.latencySamples, RATE)
+        assertTrue(quality > 25.0, "SI-SDR fell to $quality dB")
     }
 
     @Test

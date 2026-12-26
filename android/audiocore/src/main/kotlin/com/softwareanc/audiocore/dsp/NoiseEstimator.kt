@@ -7,18 +7,20 @@ import kotlin.math.min
 /**
  * Tracks the noise power spectrum while speech is present.
  *
- * Implements the unbiased MMSE estimator with fixed-prior speech presence probability from
- * Gerkmann and Hendriks, "Unbiased MMSE-Based Noise Power Estimation With Low Complexity and Low
- * Tracking Delay" (IEEE TASLP, 2012). It adapts within a few hundred milliseconds and needs no
- * separate voice activity decision. The paper's per-frame constants are converted to time
- * constants here so the result does not depend on the hop size.
+ * The estimate itself follows Gerkmann and Hendriks, "Unbiased MMSE-Based Noise Power Estimation
+ * With Low Complexity and Low Tracking Delay" (IEEE TASLP, 2012), with a longer memory because
+ * that measurably preserved more speech. The longer memory alone would react far too slowly when
+ * noise suddenly rises, for example when a fan is switched on. A minimum tracker in the spirit of
+ * Martin (2001) covers that case: power that stays high in a bin for longer than any speech sound
+ * lasts must be noise. The same minimum also limits the estimate from above, so it falls at once
+ * when noise stops or when the engine was started in the middle of a sentence.
  *
  * @param framesPerSecond how often [update] is called.
  */
 public class NoiseEstimator(
     private val bins: Int,
     framesPerSecond: Float,
-    private val tuning: DenoiserTuning = DenoiserTuning(),
+    tuning: DenoiserTuning = DenoiserTuning(),
 ) {
     /** Estimated noise power per bin. */
     public val noise: FloatArray = FloatArray(bins)
@@ -32,9 +34,27 @@ public class NoiseEstimator(
     private val warmUpFrames = max(1, (WARM_UP_S * framesPerSecond).toInt())
     private var framesSeen = 0
 
-    /** Fixed a priori SNR under the hypothesis that speech is present. */
-    private val priorFactor = 1f + dbToPower(tuning.presencePriorDb)
-    private val exponentFactor = dbToPower(tuning.presencePriorDb) / priorFactor
+    private val presenceFactor = 1f + dbToPower(tuning.presencePriorDb)
+    private val presenceExponent = dbToPower(tuning.presencePriorDb) / presenceFactor
+
+    private val noiseFactor = 1f + dbToPower(tuning.noisePriorDb)
+    private val noiseExponent = dbToPower(tuning.noisePriorDb) / noiseFactor
+
+    private val shortTermPower = FloatArray(bins)
+    private val shortTermSmoothing = smoothingCoefficient(tuning.minimumSmoothing, framesPerSecond)
+    private val segmentFrames = max(1, (tuning.minimumWindow / SEGMENTS * framesPerSecond).toInt())
+    private val segmentMinimum = Array(SEGMENTS) { FloatArray(bins) }
+    private val runningMinimum = FloatArray(bins)
+    private val pastMinimum = FloatArray(bins)
+    private val minOverMinimum = tuning.minOverMinimum
+    private val maxOverMinimum = tuning.maxOverMinimum
+    private var segment = 0
+    private var segmentsSeen = 0
+    private var segmentPosition = 0
+
+    init {
+        reset()
+    }
 
     public val isWarmedUp: Boolean get() = framesSeen >= warmUpFrames
 
@@ -45,26 +65,36 @@ public class NoiseEstimator(
         }
         for (k in 0 until bins) {
             val previous = noise[k]
-            val snr = min(localAverage(power, k) / previous, MAX_EXPONENT_SNR)
-            var presence = 1f / (1f + priorFactor * exp(-snr * exponentFactor))
+            val snr = min(power[k] / previous, MAX_EXPONENT_SNR)
+            speechPresence[k] = 1f / (1f + presenceFactor * exp(-snr * presenceExponent))
+
+            var presence = 1f / (1f + noiseFactor * exp(-snr * noiseExponent))
             val longTerm = presenceSmoothing * longTermPresence[k] + (1f - presenceSmoothing) * presence
             longTermPresence[k] = longTerm
-            // Without this cap, a sudden permanent rise in noise would be taken for endless speech.
             if (longTerm > STUCK_LIMIT) presence = min(presence, STUCK_LIMIT)
-            speechPresence[k] = presence
             val estimate = presence * previous + (1f - presence) * power[k]
-            noise[k] = max(noiseSmoothing * previous + (1f - noiseSmoothing) * estimate, MIN_NOISE)
+            val tracked = noiseSmoothing * previous + (1f - noiseSmoothing) * estimate
+
+            shortTermPower[k] = shortTermSmoothing * shortTermPower[k] + (1f - shortTermSmoothing) * power[k]
+            runningMinimum[k] = min(runningMinimum[k], shortTermPower[k])
+            val minimum = min(runningMinimum[k], pastMinimum[k])
+            val lowerBound = if (segmentsSeen >= SEGMENTS) minimum * minOverMinimum else 0f
+            noise[k] = max(min(max(tracked, lowerBound), minimum * maxOverMinimum), MIN_NOISE)
         }
+        if (++segmentPosition == segmentFrames) startSegment()
     }
 
-    private fun localAverage(power: FloatArray, k: Int): Float {
-        val spread = tuning.presenceSpread
-        if (spread == 0) return power[k]
-        val from = max(k - spread, 0)
-        val to = min(k + spread, bins - 1)
-        var sum = 0f
-        for (i in from..to) sum += power[i]
-        return sum / (to - from + 1)
+    /** Keeps the minima of the last few segments, so old ones expire without storing every frame. */
+    private fun startSegment() {
+        segmentPosition = 0
+        runningMinimum.copyInto(segmentMinimum[segment])
+        segment = (segment + 1) % SEGMENTS
+        segmentsSeen++
+        runningMinimum.fill(Float.MAX_VALUE)
+        pastMinimum.fill(Float.MAX_VALUE)
+        for (minima in segmentMinimum) {
+            for (k in 0 until bins) pastMinimum[k] = min(pastMinimum[k], minima[k])
+        }
     }
 
     /** Averages the first frames, which are assumed to contain mostly noise. */
@@ -73,7 +103,7 @@ public class NoiseEstimator(
         val weight = 1f / framesSeen
         for (k in 0 until bins) {
             noise[k] = max(noise[k] + (power[k] - noise[k]) * weight, MIN_NOISE)
-            speechPresence[k] = 0f
+            shortTermPower[k] = noise[k]
         }
     }
 
@@ -82,6 +112,13 @@ public class NoiseEstimator(
         noise.fill(0f)
         speechPresence.fill(0f)
         longTermPresence.fill(0f)
+        shortTermPower.fill(0f)
+        for (minima in segmentMinimum) minima.fill(Float.MAX_VALUE)
+        pastMinimum.fill(Float.MAX_VALUE)
+        runningMinimum.fill(Float.MAX_VALUE)
+        segment = 0
+        segmentsSeen = 0
+        segmentPosition = 0
     }
 
     private companion object {
@@ -90,5 +127,7 @@ public class NoiseEstimator(
         const val STUCK_LIMIT = 0.99f
         const val MIN_NOISE = 1e-12f
         const val MAX_EXPONENT_SNR = 80f
+
+        const val SEGMENTS = 4
     }
 }

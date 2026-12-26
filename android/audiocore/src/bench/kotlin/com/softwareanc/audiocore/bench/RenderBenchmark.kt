@@ -47,41 +47,31 @@ private fun stageComparison(): List<Variant> {
 private fun tuningSweep(): List<Variant> {
     val base = DenoiserTuning()
     val tunings = mapOf(
-        "base" to base,
-        "snrTime 0.05" to base.copy(snrTime = 0.05f),
-        "snrTime 0.1" to base.copy(snrTime = 0.1f),
-        "snrTime 0.4" to base.copy(snrTime = 0.4f),
-        "minPrior -15" to base.copy(minPriorDb = -15f),
-        "presencePrior 10" to base.copy(presencePriorDb = 10f),
-        "presencePrior 20" to base.copy(presencePriorDb = 20f),
-        "noiseTime 0.15" to base.copy(noiseTime = 0.15f),
-        "noiseTime 0.4" to base.copy(noiseTime = 0.4f),
-        "presenceSpread 1" to base.copy(presenceSpread = 1),
-        "presenceSpread 3" to base.copy(presenceSpread = 3),
-        "speechRelief 6" to base.copy(speechReliefDb = 6f),
+        "default" to base,
+        "snrTime 0.02" to base.copy(snrTime = 0.02f),
+        "presencePrior 5" to base.copy(presencePriorDb = 5f),
+        "presencePrior 12" to base.copy(presencePriorDb = 12f),
+        "noiseTime 0.1" to base.copy(noiseTime = 0.1f),
+        "pauseGainTime 0" to base.copy(pauseGainTime = 0f),
+        "noisePrior 15" to base.copy(noisePriorDb = 15f),
+        "minimum tracker off" to base.copy(minimumWindow = 1000f),
+        "maxOverMinimum 10" to base.copy(maxOverMinimum = 10f),
+        "maxOverMinimum 32" to base.copy(maxOverMinimum = 32f),
+        "maxOverMinimum off" to base.copy(maxOverMinimum = 1e9f),
+        "minimum smoothing 0.1" to base.copy(minimumSmoothing = 0.1f),
     )
     return tunings.map { (name, tuning) ->
         Variant(name) { denoiser(StftWindows.lowDelay(1024, 128, 256), tuning = tuning) }
     }
 }
 
-/** Combines the best constants, then compares windows again with those. */
-private fun combinations(): List<Variant> {
-    val a = DenoiserTuning(snrTime = 0.05f, presencePriorDb = 10f, noiseTime = 0.4f)
-    val fast = { StftWindows.lowDelay(1024, 128, 256) }
-    return listOf(
-        Variant("A") { denoiser(fast(), tuning = a) },
-        Variant("A prior 7") { denoiser(fast(), tuning = a.copy(presencePriorDb = 7f)) },
-        Variant("A noise 0.25") { denoiser(fast(), tuning = a.copy(noiseTime = 0.25f)) },
-        Variant("A snr 0.03 prior 8") { denoiser(fast(), tuning = a.copy(snrTime = 0.03f, presencePriorDb = 8f)) },
-        Variant("A relief 4") { denoiser(fast(), tuning = a.copy(speechReliefDb = 4f)) },
-        Variant("A window 2048, 5.3 ms") { denoiser(StftWindows.lowDelay(2048, 128, 256), tuning = a) },
-        Variant("A window 2048, 10.7 ms") { denoiser(StftWindows.lowDelay(2048, 128, 512), tuning = a) },
-        Variant("A window 1024, 10.7 ms") { denoiser(StftWindows.lowDelay(1024, 128, 512), tuning = a) },
-    )
+private fun bounds(): List<Variant> = listOf(1f, 2f, 4f, 6f).map { ratio ->
+    Variant("minOverMinimum $ratio") {
+        denoiser(StftWindows.lowDelay(1024, 128, 256), tuning = DenoiserTuning(minOverMinimum = ratio))
+    }
 }
 
-private val suites = mapOf("stages" to ::stageComparison, "tuning" to ::tuningSweep, "combinations" to ::combinations)
+private val suites = mapOf("bounds" to ::bounds, "stages" to ::stageComparison, "tuning" to ::tuningSweep)
 
 /** Renders one file and removes the known delay, so the scorer can compare sample by sample. */
 public fun render(input: FloatArray, processor: BlockProcessor): FloatArray {
